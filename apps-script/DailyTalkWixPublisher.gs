@@ -5,7 +5,7 @@
  *
  *   generate (queue)  ->  publish to the Wix CMS collection RyanDailyTalkContent
  *   (/rm-magazine/{slug})  ->  store the final magazine URL  ->  send the URL as a SOLAPI Kakao Brand
- *   Message (targeting I, SMS fallback off)  ->  update lastDailyTalkSentAt and
+ *   Message (BMS_TEXT template, targeting I, no SMS fallback)  ->  update lastDailyTalkSentAt and
  *   the send log.
  *
  * Safety rules enforced here:
@@ -34,6 +34,9 @@ var RM_DAILY_TALK_CONFIG = Object.freeze({
   WIX_MAGAZINE_BASE_URL: 'https://www.ryanmembers.com/rm-magazine',
   SOLAPI_SEND_URL: 'https://api.solapi.com/messages/v4/send-many/detail',
   SOLAPI_PF_ID: 'KA01PF260722185348723BlBV44r241y',
+  // SOLAPI 카카오 브랜드 메시지 '텍스트형' 템플릿 (BMS_TEXT, 53원+VAT).
+  // 본문/버튼 구조를 이 템플릿이 갖고 있고, 발송은 변수만 채운다.
+  BMS_TEMPLATE_ID: 'KA01BP261129081721050bTWbFxu0gyK',
   BMS_TARGETING: 'I',
   KAKAO_CHANNEL_URL: 'https://pf.kakao.com/_xkFxexfX/friend',
   TEST_MODE: true,
@@ -957,24 +960,22 @@ function dispatchKakaoMessages_(item, targets, settings, testMode) {
     throw new Error('BMS_TARGETING은 I(채널 친구)만 사용합니다. 현재 값: ' + targeting);
   }
 
-  var text = buildKakaoMessageText(item, String(settings.FOOTER_TEXT || RM_DAILY_TALK_CONFIG.FOOTER_TEXT));
+  var templateId = resolveDailyTalkBmsTemplateId_(settings);
+  var variables = buildDailyTalkTemplateVariables_(item, String(settings.FOOTER_TEXT || RM_DAILY_TALK_CONFIG.FOOTER_TEXT));
   var messages = targets.map(function (target) {
     return {
       to: String(target.phone).replace(/\D/g, ''),
-      text: text,
+      // 템플릿 텍스트형(BMS_TEXT). type을 명시해 autoTypeDetect가 자유형(BMS_FREE, 110원)으로
+      // 잡지 않게 하고, chatBubbleType은 절대 넣지 않는다(그 필드가 있으면 자유형이 된다).
+      type: 'BMS_TEXT',
       kakaoOptions: {
         pfId: pfId,
-        disableSms: true, // SMS fallback stays disabled for every send
+        templateId: templateId,
+        variables: variables,
+        // Brand messages have no SMS fallback, so there is nothing to fall back to.
+        disableSms: true,
         bms: {
-          targeting: targeting,
-          chatBubbleType: 'TEXT',
-          adult: false,
-          buttons: [{
-            name: '오늘의 영어 열기',
-            linkType: 'WL',
-            linkMobile: item.wixContentUrl,
-            linkPc: item.wixContentUrl
-          }]
+          targeting: targeting
         }
       },
       customFields: {
@@ -1033,6 +1034,56 @@ function dispatchKakaoMessages_(item, targets, settings, testMode) {
     sentAt: sentAt,
     verified: parsed.verified,
     detail: JSON.stringify({ results: parsed.results, groupId: providerGroupId })
+  };
+}
+
+/**
+ * SOLAPI 브랜드 메시지 템플릿(BMS_TEXT) ID.
+ * 설정 시트 BMS_TEMPLATE_ID → Script Property SOLAPI_BMS_TEMPLATE_ID → 코드 기본값 순서.
+ */
+function resolveDailyTalkBmsTemplateId_(settings) {
+  var id = String((settings && settings.BMS_TEMPLATE_ID) || getScriptProperty_('SOLAPI_BMS_TEMPLATE_ID') ||
+    RM_DAILY_TALK_CONFIG.BMS_TEMPLATE_ID || '').trim();
+  if (!id) throw new Error('SOLAPI 브랜드 템플릿 ID(BMS_TEMPLATE_ID)가 없습니다.');
+  return id;
+}
+
+/** Magazine slug from a Daily Talk URL: the last path segment. */
+function dailyTalkSlugFromUrl_(url) {
+  var text = String(url || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '');
+  var parts = text.split('/');
+  return String(parts[parts.length - 1] || '').trim();
+}
+
+/**
+ * Fills the SOLAPI brand template (BMS_TEXT) variables.
+ *
+ * Template body (registered 2026-11-29, id in BMS_TEMPLATE_ID):
+ *   (광고) 라이언멤버스 Ryan Daily Talk
+ *   #{제목}
+ *
+ *   오늘의 영어 표현과 말하기 미션을 확인하세요.
+ *   https://www.ryanmembers.com/rm-magazine/#{슬러그}
+ *
+ *   #{수신거부}
+ * and the single button '오늘의 영어 열기' points at the same magazine URL.
+ * So the student sees the same text and one button as the old free-form message.
+ */
+function buildDailyTalkTemplateVariables_(item, footer) {
+  var value = item || {};
+  var title = String(value.topicKo || value.topicEn || '오늘의 영어').trim();
+  var footerText = String(footer || '수신거부: 카카오톡에서 라이언멤버스 채널을 차단해 주세요.').trim();
+  var url = String(value.wixContentUrl || '').trim();
+  var base = RM_DAILY_TALK_CONFIG.WIX_MAGAZINE_BASE_URL + '/';
+  if (url.indexOf(base) !== 0) {
+    throw new Error('템플릿 링크는 ' + base + '{slug} 형식의 매거진 URL이어야 합니다: ' + url);
+  }
+  var slug = dailyTalkSlugFromUrl_(url);
+  if (!slug) throw new Error('템플릿 링크에 넣을 슬러그를 URL에서 찾지 못했습니다: ' + url);
+  return {
+    '#{제목}': title,
+    '#{슬러그}': slug,
+    '#{수신거부}': footerText
   };
 }
 

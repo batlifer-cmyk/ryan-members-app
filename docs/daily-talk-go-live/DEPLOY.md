@@ -403,6 +403,28 @@ TEST_PHONE으로만 보낸다.
 
 ---
 
+### 6-1. 브랜드 메시지 텍스트형(BMS_TEXT) 템플릿 (2026-11-29~)
+
+자유형(`BMS_FREE`, 건당 110원) 대신 등록 템플릿(`BMS_TEXT`, 건당 53원+VAT=58.3원)으로 보낸다.
+학생이 보는 화면은 그대로다 — 같은 본문, `오늘의 영어 열기` 버튼 1개.
+
+| 항목 | 값 |
+| --- | --- |
+| 템플릿 이름 | `Ryan Daily Talk 텍스트형 v2 (제목·슬러그·수신거부)` |
+| 템플릿 ID | `KA01BP261129081721050bTWbFxu0gyK` (콘솔 → 카카오/네이버/RCS → 브랜드 템플릿) |
+| 버블 타입 | `TEXT` (본문 한도 400자, 버튼 최대 5개) |
+| 변수 | `#{제목}`=TOPIC_KO, `#{슬러그}`=매거진 URL 마지막 조각, `#{수신거부}`=설정 시트 `FOOTER_TEXT` |
+| 버튼 | `오늘의 영어 열기` → `https://www.ryanmembers.com/rm-magazine/#{슬러그}` (링크도 변수 치환) |
+| 대체발송 | 안 함 (브랜드 메시지는 대체발송 자체가 없음) |
+
+발송 코드(`DailyTalkWixPublisher.gs` → `dispatchKakaoMessages_`)는 `type: 'BMS_TEXT'`와
+`kakaoOptions.templateId`/`variables`를 보낸다. **`kakaoOptions.bms.chatBubbleType`을 넣으면
+자유형(BMS_FREE)으로 잡혀 110원이 차감되므로 절대 넣지 않는다.** 템플릿 ID는
+설정 시트 `BMS_TEMPLATE_ID` → Script Property `SOLAPI_BMS_TEMPLATE_ID` → 코드 기본값 순서로 읽는다.
+
+검증(2026-11-29 17:19, 운영자 번호 1건): `statusCode 2000` 접수 → 최종 `발송완료 (4000)`,
+콘솔 그룹 이력에 `브랜드 메시지 텍스트형(BMS_TEXT) 1 건`, 실 차감 **58.3원**, 잔액 2,094.3→2,036.0원.
+
 ## 7. 롤백
 
 1. **Wix**: `?passport=1` iframe `src`를 교체 전 URL(githack 미리보기)로 되돌린다. 즉시 원복된다.

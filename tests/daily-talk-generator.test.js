@@ -170,6 +170,26 @@ const NEWS_SAMPLE = {
   keywords: NEWS_SAMPLE_KEYWORDS
 };
 
+/**
+ * The 중급 LEVEL UP section every SMALL_TALK card carries (2026-11-30): the
+ * same answer at OPIc length — three paragraphs, seven sentences, the tense
+ * moving, a relative clause and a participle-like time clause, four expressions.
+ */
+const LEVEL_UP_SAMPLE = {
+  lead: '같은 주제를 오픽 답변 길이로 늘려 말해 봅니다. 시제를 바꾸고 관계대명사와 시간 절을 넣었어요.',
+  paragraphs: [
+    'I used to think a cup of coffee was just a cup of coffee, but these days it is the small ritual that gets me out the door on a cold morning. There is a little place near my stop where the owner already knows what I want.',
+    'I have been starting my mornings there for about three years now, which means he has watched me go from a nervous new hire to someone who actually enjoys the walk. On days when the line is too long, I just grab a cup from the convenience store and keep walking.',
+    'Honestly, I think what I like is not the coffee itself but the ten quiet minutes it buys me before the day starts. Has anything like that become a habit for you too?'
+  ],
+  points: [
+    { en: 'used to think', ko: '예전에는 ~라고 생각했다', note: 'used to + 동사원형' },
+    { en: 'the ritual that gets me out the door', ko: '나를 문 밖으로 나서게 하는 의식', note: 'that 관계대명사' },
+    { en: 'I have been starting my mornings there', ko: '그곳에서 아침을 시작해 왔다', note: '현재완료진행 have been -ing' },
+    { en: 'the ten quiet minutes it buys me', ko: '그것이 내게 주는 조용한 10분', note: '' }
+  ]
+};
+
 const SAMPLE = {
   topicEn: 'Warm Coffee Morning',
   topicKo: '따뜻한 커피 아침',
@@ -218,7 +238,8 @@ const SAMPLE = {
     answer: { en: 'Yeah, I had a warm coffee on my way to work.', ko: '네, 출근길에 따뜻한 커피를 마셨어요.' },
     add: { en: 'It was freezing outside.', ko: '밖이 정말 추웠거든요.' },
     ask: { en: 'How about you?', ko: '당신은요?' }
-  }
+  },
+  levelUp: LEVEL_UP_SAMPLE
 };
 
 /** A SMALL_TALK card in the 2026-11-21 shape: one 영어입담비법서 question, answered in AAA. */
@@ -269,7 +290,8 @@ const QUESTION_BODY = {
     answer: { en: 'I live close to the beach.', ko: '저는 바닷가와 가까운 곳에 살아요.' },
     add: { en: 'So I take a quiet walk every morning.', ko: '그래서 아침마다 조용히 산책을 해요.' },
     ask: { en: 'Do you live near here too?', ko: '당신도 이 근처에 사세요?' }
-  }
+  },
+  levelUp: LEVEL_UP_SAMPLE
 };
 const QUESTION_SAMPLE = Object.assign({}, QUESTION_BODY, { questionEn: LIVES_QUESTION });
 
@@ -534,10 +556,11 @@ describe('buildContentPrompt', () => {
 });
 
 describe('buildDailyTalkContentSchema', () => {
-  test('is strict and requires exactly the five-step fields', () => {
+  test('is strict and requires exactly the five-step fields plus LEVEL UP', () => {
     const schema = buildDailyTalkContentSchema();
     assert.equal(schema.additionalProperties, false);
-    assert.deepEqual(schema.required, ['topicEn', 'topicKo', 'snackEn', 'snackKo', 'words', 'sentences', 'aaa']);
+    assert.deepEqual(schema.required,
+      ['topicEn', 'topicKo', 'snackEn', 'snackKo', 'words', 'sentences', 'aaa', 'levelUp']);
     assert.equal(schema.properties.words.minItems, 3);
     assert.equal(schema.properties.words.maxItems, 3);
     assert.deepEqual(schema.properties.words.items.required, ['en', 'ko']);
@@ -548,6 +571,19 @@ describe('buildDailyTalkContentSchema', () => {
       ['누가', '한다', '무엇을', '어디서', '언제', '어떻게']);
     assert.deepEqual(schema.properties.aaa.required, ['pick', 'answer', 'add', 'ask']);
     assert.equal(schema.properties.aaa.properties.pick.maximum, 3);
+  });
+
+  test('the LEVEL UP object is three paragraphs and 3-4 expressions', () => {
+    const levelUp = buildDailyTalkContentSchema().properties.levelUp;
+    assert.equal(levelUp.additionalProperties, false);
+    assert.deepEqual(levelUp.required, ['lead', 'paragraphs', 'points']);
+    assert.equal(levelUp.properties.paragraphs.minItems, 3);
+    assert.equal(levelUp.properties.paragraphs.maxItems, 3);
+    assert.equal(levelUp.properties.paragraphs.items.type, 'string');
+    assert.equal(levelUp.properties.points.minItems, 3);
+    assert.equal(levelUp.properties.points.maxItems, 4);
+    assert.deepEqual(levelUp.properties.points.items.required, ['en', 'ko', 'note']);
+    assert.equal(levelUp.properties.points.items.additionalProperties, false);
   });
 
   test('the word-order pieces carry a role and the Korean text only', () => {
@@ -562,6 +598,7 @@ describe('buildDailyTalkContentSchema', () => {
     assert.deepEqual(schema.required,
       ['topicEn', 'topicKo', 'snackEn', 'snackKo', 'words', 'sentences', 'messageHouse']);
     assert.equal(schema.properties.aaa, undefined);
+    assert.equal(schema.properties.levelUp, undefined);
     assert.deepEqual(schema.properties.messageHouse.required,
       ['pick', 'conclusion', 'reason', 'detail', 'suggestion']);
     assert.equal(schema.properties.messageHouse.properties.pick.maximum, 3);
@@ -1579,5 +1616,243 @@ describe('generator safety boundary', () => {
     const source = fs.readFileSync(path.join(ROOT, 'apps-script', 'DailyTalkContentGenerator.gs'), 'utf8');
     assert.includes(source, "getScriptProperty_('OPENAI_API_KEY')");
     assert.excludes(source, 'sk-');
+  });
+});
+
+
+// --- LEVEL UP · 중급 MESSAGE HOUSE in the daily generator (2026-11-30) --------
+
+/**
+ * The section the owner approved for the 2026-12-01 김장 card, exactly as it
+ * sat in 콘텐츠대기열 39행 LEVEL_UP_JSON: three paragraphs, seven sentences,
+ * four expressions with their grammar points.
+ */
+const KIMJANG_LEVEL_UP = {
+  lead: '같은 주제를 오픽 답변 길이로 늘려 말해 봅니다. 시제를 바꾸고 관계대명사와 분사구문을 넣었어요.',
+  paragraphs: [
+    'After finishing the exhausting work of kimjang, most Koreans sit down to enjoy tender boiled pork wrapped in freshly made kimchi. While traditional makgeolli or soju is always a classic choice, I have found that wine and whisky can make surprisingly great pairings as well.',
+    'For instance, a crisp, off-dry Riesling offers bright acidity and a touch of sweetness, which cuts right through the richness of the pork and tames the spice of the kimchi. On the other hand, if you are in the mood for something deeper, a sherry-cask single malt whisky such as GlenDronach works wonders. Aged in sherry casks, it carries a rich, dried-fruit sweetness that brings out the savory flavor of the meat without overpowering it.',
+    'I actually tried that combination with a bottle of GlenDronach last winter, and it completely changed how I think about pairing drinks with Korean food. Have you ever tried pairing wine or whisky with a traditional Korean meal like bossam?'
+  ],
+  points: [
+    { en: 'bright acidity / cut through the richness', ko: '상큼한 산미 / 기름진 풍미를 깔끔하게 잡아주다', note: 'which 계속적 용법' },
+    { en: 'Aged in sherry casks, ~', ko: '셰리 캐스크에서 숙성되어 ~', note: '수동 분사구문' },
+    { en: 'dried-fruit sweetness / bring out the savory flavor', ko: '말린 과일의 단맛 / 고기의 감칠맛을 끌어올리다', note: 'that 관계대명사' },
+    { en: 'work wonders / without overpowering it', ko: '환상적으로 어울리다 / 음식 맛을 누르지 않으면서', note: '' }
+  ]
+};
+
+describe('Daily Talk prompt — LEVEL UP section', () => {
+  test('the system prompt asks every small-talk card for the 중급 answer', () => {
+    const prompt = buildContentPrompt('SMALL_TALK', {});
+    assert.includes(prompt.system, 'Each card also carries one LEVEL UP section under Step 5');
+    assert.includes(prompt.system, 'three paragraphs, six to eight longer sentences');
+    assert.includes(prompt.system, 'the same everyday thing');
+    assert.includes(prompt.system, 'present perfect, past');
+    assert.includes(prompt.system, 'relative clause (which / that / who)');
+    assert.includes(prompt.system, 'participle phrase');
+    assert.includes(prompt.system, 'it is a longer answer, never a different one');
+    assert.includes(prompt.system, 'the 16-word rule above is for Steps 1-5');
+    // Still the plain, everyday voice: no essay, no literary image.
+    assert.includes(prompt.system, 'no essay voice');
+    assert.includes(prompt.system, 'A longer answer is not a cleverer one');
+  });
+
+  test('the user prompt spells out the fields, the paragraph jobs and the points', () => {
+    const prompt = buildContentPrompt('SMALL_TALK', { questionEn: 'What kind of food do you like?' });
+    assert.includes(prompt.user, '- levelUp: the same answer at OPIc length');
+    assert.includes(prompt.user, '3 strings, 6-8 English sentences in total, 2-3 per paragraph');
+    assert.includes(prompt.user, 'Paragraph 1 answers again in one longer sentence');
+    assert.includes(prompt.user, 'Paragraph 2 is the reason, the example or the short story');
+    assert.includes(prompt.user, 'Paragraph 3 says how it ends or what it means to the speaker');
+    assert.includes(prompt.user, '"points" = 3-4 expressions taken from that text');
+    assert.includes(prompt.user, 'which 계속적 용법 / 수동 분사구문 / 현재완료 have p.p.');
+    assert.includes(prompt.user, 'it may not copy the card\'s three short sentences');
+  });
+
+  test('the hard rules repeat the shape, and a business card is never asked for it', () => {
+    const small = buildContentPrompt('SMALL_TALK', {});
+    assert.includes(small.user, 'The LEVEL UP is this same card said longer');
+    assert.includes(small.user, '3 paragraphs, 6-8 sentences, 3-4 expressions');
+
+    const business = buildContentPrompt('BUSINESS', { news: NEWS_CANDIDATES });
+    assert.excludes(business.system, 'LEVEL UP');
+    assert.excludes(business.user, 'levelUp');
+    assert.excludes(JSON.stringify(business.schema), 'levelUp');
+    assert.deepEqual(business.schema.required, ['topicEn', 'topicKo', 'news', 'keywords']);
+  });
+});
+
+describe('Daily Talk generator — LEVEL UP normalize', () => {
+  test('a small-talk answer keeps its LEVEL UP with the publisher\'s labels', () => {
+    const content = normalizeGeneratedContent(SAMPLE, { track: 'SMALL_TALK' });
+    assert.equal(content.structureType, 'AAA');
+    assert.equal(content.levelUp.title, 'LEVEL UP · 중급 MESSAGE HOUSE');
+    assert.equal(content.levelUp.pointsLabel, '핵심 표현 & 문법 포인트');
+    // Six sentences across the three paragraphs of LEVEL_UP_SAMPLE.
+    assert.equal(content.levelUp.englishLabel, 'ENGLISH · 6 SENTENCES');
+    assert.equal(content.levelUp.paragraphs.length, 3);
+    assert.equal(content.levelUp.points.length, 4);
+  });
+
+  test('the sentence count ignores decimals and abbreviations', () => {
+    assert.equal(dailyTalkSentenceCount_('Aged in sherry casks, it works. It costs $3.5 there!'), 2);
+    assert.equal(dailyTalkSentenceCount_('Mr. Kim met Dr. Lee, etc. Then he left.'), 2);
+    assert.equal(dailyTalkSentenceCount_(''), 0);
+  });
+
+  test('an answer without the section, or an empty one, normalizes to null', () => {
+    assert.equal(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: undefined }), { track: 'SMALL_TALK' }).levelUp, null);
+    assert.equal(normalizeGeneratedContent(Object.assign({}, SAMPLE, {
+      levelUp: { lead: '', paragraphs: [], points: [] }
+    }), { track: 'SMALL_TALK' }).levelUp, null);
+  });
+
+  test('a business card never carries a LEVEL UP, even if the model sends one', () => {
+    assert.equal(normalizeGeneratedContent(Object.assign({}, NEWS_SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'BUSINESS' }).levelUp, null);
+    assert.equal(normalizeGeneratedContent(Object.assign({}, BUSINESS_SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'BUSINESS' }).levelUp, null);
+  });
+
+  test('the strings are trimmed and an expression without English is dropped', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, {
+      levelUp: {
+        lead: '  같은 답을 길게  ',
+        paragraphs: [' One. ', 'Two.', 'Three.'],
+        points: [
+          { en: ' used to ', ko: ' 예전에 ', note: ' used to + 동사원형 ' },
+          { en: '   ', ko: '버려질 뜻' }
+        ]
+      }
+    }), { track: 'SMALL_TALK' });
+    assert.equal(content.levelUp.lead, '같은 답을 길게');
+    assert.deepEqual(content.levelUp.paragraphs, ['One.', 'Two.', 'Three.']);
+    assert.equal(content.levelUp.points.length, 1);
+    assert.equal(content.levelUp.points[0].note, 'used to + 동사원형');
+  });
+});
+
+describe('Daily Talk validation — LEVEL UP section', () => {
+  test('the approved 2026-12-01 section passes on a small-talk card', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'SMALL_TALK' });
+    assert.deepEqual(validateGeneratedContent(content), { ok: true, errors: [] });
+  });
+
+  test('a small-talk card without the section is not storable', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: undefined }), { track: 'SMALL_TALK' });
+    const result = validateGeneratedContent(content);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some((error) => error.field === 'levelUp'));
+  });
+
+  test('the paragraph count is exactly three', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, {
+      levelUp: Object.assign({}, KIMJANG_LEVEL_UP, { paragraphs: KIMJANG_LEVEL_UP.paragraphs.slice(0, 2) })
+    }), { track: 'SMALL_TALK' });
+    assert.ok(validateGeneratedContent(content).errors.some((error) => error.field === 'levelUp.paragraphs'));
+  });
+
+  test('the answer is 6-8 sentences, not shorter and not longer', () => {
+    const shorter = Object.assign({}, KIMJANG_LEVEL_UP, {
+      paragraphs: [
+        'I like boiled pork with fresh kimchi.',
+        'It is a winter tradition in my family.',
+        'Have you ever tried it?'
+      ]
+    });
+    const short = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: shorter }), { track: 'SMALL_TALK' }));
+    assert.ok(short.errors.some((error) => error.field === 'levelUp.paragraphs'));
+
+    const longer = Object.assign({}, KIMJANG_LEVEL_UP, {
+      paragraphs: [
+        KIMJANG_LEVEL_UP.paragraphs[0] + ' My mother makes it every year. It takes all weekend.',
+        KIMJANG_LEVEL_UP.paragraphs[1] + ' That is why I look forward to winter.',
+        KIMJANG_LEVEL_UP.paragraphs[2] + ' Anyway, it is my favourite meal. Do you agree?'
+      ]
+    });
+    const long = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: longer }), { track: 'SMALL_TALK' }));
+    assert.ok(long.errors.some((error) => error.field === 'levelUp.paragraphs'));
+  });
+
+  test('English stays in the paragraphs and Korean in the guide and the meanings', () => {
+    const hangul = Object.assign({}, KIMJANG_LEVEL_UP, {
+      paragraphs: ['김장은 한국의 전통입니다.', KIMJANG_LEVEL_UP.paragraphs[1], KIMJANG_LEVEL_UP.paragraphs[2]]
+    });
+    const badText = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: hangul }), { track: 'SMALL_TALK' }));
+    assert.ok(badText.errors.some((error) => error.field === 'levelUp.paragraphs[0]'));
+
+    const englishLead = Object.assign({}, KIMJANG_LEVEL_UP, { lead: 'Say it in seven sentences.' });
+    const badLead = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: englishLead }), { track: 'SMALL_TALK' }));
+    assert.ok(badLead.errors.some((error) => error.field === 'levelUp.lead'));
+
+    const englishMeaning = Object.assign({}, KIMJANG_LEVEL_UP, {
+      points: [{ en: 'work wonders', ko: 'to work very well', note: '분사구문' }]
+    });
+    const badKo = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: englishMeaning }), { track: 'SMALL_TALK' }));
+    assert.ok(badKo.errors.some((error) => error.field === 'levelUp.points[0].ko'));
+    // One expression is also too few.
+    assert.ok(badKo.errors.some((error) => error.field === 'levelUp.points'));
+  });
+
+  test('the expressions are 3-4, each one named once', () => {
+    const five = Object.assign({}, KIMJANG_LEVEL_UP, {
+      points: KIMJANG_LEVEL_UP.points.concat([{ en: 'tames the spice', ko: '매운맛을 잡아주다', note: '' }])
+    });
+    const tooMany = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: five }), { track: 'SMALL_TALK' }));
+    assert.ok(tooMany.errors.some((error) => error.field === 'levelUp.points'));
+
+    const twice = Object.assign({}, KIMJANG_LEVEL_UP, {
+      points: [
+        { en: 'work wonders', ko: '환상적으로 어울리다', note: '' },
+        { en: 'Work wonders', ko: '환상적으로 어울리다', note: '' },
+        { en: 'tames the spice', ko: '매운맛을 잡아주다', note: '' }
+      ]
+    });
+    const repeated = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: twice }), { track: 'SMALL_TALK' }));
+    assert.ok(repeated.errors.some((error) => error.field === 'levelUp.points[1].en'));
+  });
+
+  test('a grammar note stays Korean, and an expression may have none', () => {
+    const englishNote = Object.assign({}, KIMJANG_LEVEL_UP, {
+      points: [
+        { en: 'work wonders', ko: '환상적으로 어울리다', note: 'participle' },
+        { en: 'tames the spice', ko: '매운맛을 잡아주다', note: '' },
+        { en: 'cuts through the richness', ko: '기름진 맛을 잡아주다', note: 'which 계속적 용법' }
+      ]
+    });
+    const errors = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: englishNote }), { track: 'SMALL_TALK' })).errors;
+    assert.ok(errors.some((error) => error.field === 'levelUp.points[0].note'));
+  });
+});
+
+describe('Daily Talk queue row — LEVEL UP section', () => {
+  const headerMap = {
+    CONTENT_ID: 1, 발송일: 2, 트랙: 3, 상태: 5, CHUNKS_JSON: 10, WORD_ORDER_JSON: 24,
+    STRUCTURE_JSON: 25, SUBSTITUTIONS_JSON: 26, LEVEL_UP_JSON: 27, 카카오본문: 16
+  };
+
+  test('a small-talk row writes LEVEL_UP_JSON the publisher can read back', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'SMALL_TALK' });
+    const row = buildQueueRowValues(headerMap, content, { contentId: 'SMALL_TALK-20261201-x', sendDate: '2026-12-01', status: 'APPROVED' });
+    const parsed = parseDailyTalkLevelUp_(row[26]);
+    assert.ok(parsed, 'the publisher must parse the cell back');
+    assert.equal(parsed.title, 'LEVEL UP · 중급 MESSAGE HOUSE');
+    assert.equal(parsed.paragraphs.length, 3);
+    assert.equal(parsed.points.length, 4);
+    assert.includes(parsed.points[0].note, 'which 계속적 용법');
+    // The JSON carries the labels the magazine prints, not empty strings.
+    assert.equal(parsed.englishLabel, 'ENGLISH · 7 SENTENCES');
+    assert.equal(parsed.pointsLabel, '핵심 표현 & 문법 포인트');
+  });
+
+  test('a small-talk row without the section leaves the cell empty', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: undefined }), { track: 'SMALL_TALK' });
+    const row = buildQueueRowValues(headerMap, content, { contentId: 'SMALL_TALK-20261202-x', sendDate: '2026-12-02' });
+    assert.equal(row[26], '');
+  });
+
+  test('a business row never fills the cell', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, NEWS_SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'BUSINESS', news: NEWS_CANDIDATES });
+    const row = buildQueueRowValues(headerMap, content, { contentId: 'BUSINESS-20261201-x', sendDate: '2026-12-01' });
+    assert.equal(row[26], '');
   });
 });

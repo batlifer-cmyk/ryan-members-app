@@ -68,7 +68,7 @@ var RM_DAILY_TALK_GEN = Object.freeze({
   DEFAULT_MODEL: 'gpt-5.5',
   FALLBACK_MODELS: ['gpt-5.5', 'gpt-5.4', 'gpt-5.5-2026-04-23', 'gpt-4.1'],
   REASONING_EFFORT: 'low',
-  MAX_OUTPUT_TOKENS: 2200,
+  MAX_OUTPUT_TOKENS: 4000,
   ATTEMPTS_PER_MODEL: 2,
   RETRY_DELAY_MS: 1500,
   RECENT_TOPIC_LOOKBACK: 12,
@@ -181,6 +181,33 @@ var RM_DAILY_TALK_MESSAGE_HOUSE = Object.freeze({
     { key: 'detail', label: 'Detail', hint: '구체적인 디테일 붙이기' },
     { key: 'suggestion', label: 'Suggestion', hint: '다음 행동 제안하기', optional: true }
   ]
+});
+
+/**
+ * LEVEL UP · 중급 MESSAGE HOUSE — the middle-level section a SMALL_TALK card
+ * carries under STEP 5 (2026-11-30).
+ *
+ * The learner has answered today's question in three short lines. This section
+ * says the same everyday answer the way an OPIc answer is said: three
+ * paragraphs, six to eight longer sentences, the tense moving where the story
+ * needs it (present, present perfect, past), a relative clause (which / that /
+ * who) and a participle phrase in place, plus one or two intermediate words of
+ * the textbook unit. Same speaker, same scene, same story as Steps 1-5 — a
+ * longer answer, not a different one, and still plain spoken English.
+ *
+ * The publisher (`parseDailyTalkLevelUp_`) and the magazine script
+ * (`parseLevelUp` / `renderLevelUp`) read this shape. A row without it renders
+ * exactly as it did before, so days before 2026-12-01 keep their article.
+ */
+var RM_DAILY_TALK_LEVEL_UP = Object.freeze({
+  TITLE: 'LEVEL UP · 중급 MESSAGE HOUSE',
+  POINTS_LABEL: '핵심 표현 & 문법 포인트',
+  PARAGRAPH_COUNT: 3,
+  MIN_SENTENCES: 6,
+  MAX_SENTENCES: 8,
+  MIN_POINTS: 3,
+  MAX_POINTS: 4,
+  POINT_MAX_WORDS: 10
 });
 
 /** The practice cue stored in YOUR_TURN_* (the CMS keeps the field non-empty). */
@@ -863,7 +890,11 @@ function buildDailyTalkPairSchema_() {
 function dailyTalkContentFields(structureType) {
   if (structureType === 'NEWS_DRILLS') return ['topicEn', 'topicKo', 'news', 'keywords'];
   var step5 = structureType === 'MESSAGE_HOUSE' ? 'messageHouse' : 'aaa';
-  return RM_DAILY_TALK_GEN.CONTENT_FIELDS.concat([step5]);
+  var fields = RM_DAILY_TALK_GEN.CONTENT_FIELDS.concat([step5]);
+  // A SMALL_TALK card also carries its 중급 LEVEL UP section (2026-11-30).
+  // A business card does not: NEWS_DRILLS and the old MESSAGE_HOUSE keep the
+  // fields they always had.
+  return step5 === 'aaa' ? fields.concat(['levelUp']) : fields;
 }
 
 /**
@@ -1014,6 +1045,37 @@ function buildDailyTalkContentSchema(structureType) {
         ask: pair
       }
     };
+    // LEVEL UP · 중급 MESSAGE HOUSE — the same answer at OPIc length. Small talk
+    // only; the JSON is stored in LEVEL_UP_JSON and rendered under STEP 5.
+    properties.levelUp = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['lead', 'paragraphs', 'points'],
+      properties: {
+        lead: { type: 'string' },
+        paragraphs: {
+          type: 'array',
+          minItems: RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT,
+          maxItems: RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT,
+          items: { type: 'string' }
+        },
+        points: {
+          type: 'array',
+          minItems: RM_DAILY_TALK_LEVEL_UP.MIN_POINTS,
+          maxItems: RM_DAILY_TALK_LEVEL_UP.MAX_POINTS,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['en', 'ko', 'note'],
+            properties: {
+              en: { type: 'string' },
+              ko: { type: 'string' },
+              note: { type: 'string' }
+            }
+          }
+        }
+      }
+    };
   }
 
   return {
@@ -1102,6 +1164,20 @@ function buildSmallTalkPrompt_(options) {
     'or "What do you do to stay warm in winter?", not "Do you like cold weather?".',
     'Step 5 AAA is how that same answer really comes out: Answer says ① as the learner\'s own answer,',
     'Add says ② so the answer is not a dead end, and Ask says ③ to give the turn back to the other person.',
+    '',
+    'Each card also carries one LEVEL UP section under Step 5: the same answer to the same question, said the way a learner',
+    'answers an OPIc question — three paragraphs, six to eight longer sentences (two or three per paragraph), one person talking',
+    'a little longer about the same everyday thing.',
+    'It is still the same speaker, the same scene and the same story as Steps 1-5; it is a longer answer, never a different one,',
+    'and it never repeats the three short sentences word for word.',
+    'What makes it 중급 is the grammar it can hold, not fancier words: the tense moves where the story needs it (present,',
+    'present perfect, past), two ideas join through a relative clause (which / that / who), a participle phrase',
+    '(Aged in sherry casks, it ...) or a time clause (when I was a kid, ...), and one or two of the unit\'s intermediate words',
+    'sit naturally in it. About 25 words is the ceiling for one LEVEL UP sentence; the 16-word rule above is for Steps 1-5.',
+    'It is still spoken English, said out loud: no essay voice, no “in conclusion”, no literary image, no personified object,',
+    'no exaggeration that only works on paper. A longer answer is not a cleverer one.',
+    'Its last line hands the turn back with a longer question than the card\'s ③ (Have you ever tried ...? / What about you —',
+    'do you ...?), because a learner who can say all of this can also ask all of this.',
     'A card is not a diary or a self-talk script: no narrating chores, no receiving a parcel or a delivery at home, no describing the rooms of the learner\'s own house,',
     'no instructions or labels the learner would never say out loud.',
     '',
@@ -1184,6 +1260,26 @@ function buildSmallTalkPrompt_(options) {
     '  "ask" = Ask: ③, one natural question back to the other person that fits what was just said, ends with a question mark,',
     '  and is not today\'s question again in other punctuation.',
     '  Each of answer / add / ask has "en" and "ko".',
+    '- levelUp: the same answer at OPIc length — the card\'s 중급 MESSAGE HOUSE. Write English, in the learner\'s own voice,',
+    '  on today\'s same question and the same everyday story:',
+    '  "paragraphs" = exactly ' + RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT + ' strings, ' + RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES + '-' +
+      RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES + ' English sentences in total, 2-3 per paragraph.',
+    '  Paragraph 1 answers again in one longer sentence and adds the concrete detail that makes it real.',
+    '  Paragraph 2 is the reason, the example or the short story — that is where a sentence grows: change the tense',
+    '  (I have tried ..., I used to ..., last winter I ...) and join two ideas with which / that / who, a participle phrase',
+    '  (Aged in sherry casks, it ...) or a time clause (when I was a kid, ...).',
+    '  Paragraph 3 says how it ends or what it means to the speaker, then hands the turn back with a question',
+    '  (Have you ever tried ...? / What about you — do you ...?).',
+    '  "lead" = one Korean line telling the learner what this section is: 같은 주제를 오픽 답변 길이로 늘려 말해 봅니다,',
+    '  followed by what got added (시제·관계대명사·분사구문·중급 단어).',
+    '  "points" = ' + RM_DAILY_TALK_LEVEL_UP.MIN_POINTS + '-' + RM_DAILY_TALK_LEVEL_UP.MAX_POINTS +
+      ' expressions taken from that text: "en" is the expression as it appears in a paragraph (a few words, max ' +
+      RM_DAILY_TALK_LEVEL_UP.POINT_MAX_WORDS + '), "ko" its Korean meaning, "note" the grammar point in Korean',
+    '  (which 계속적 용법 / 수동 분사구문 / 현재완료 have p.p. / that 관계대명사 / 분사구문). Put "" in "note" only when the',
+    '  expression has no grammar to name.',
+    '  LEVEL UP keeps English in "paragraphs" and "points[].en", and Korean in "lead", "points[].ko" and "points[].note".',
+    '  It may not start a new topic, a new person or a new scene, and it may not copy the card\'s three short sentences;',
+    '  it says the same thing, longer.',
     '',
     'Hard rules:',
     '- Natural first, warm second: every line has to sound like something a real person says out loud at a meetup — plain, everyday,',
@@ -1219,7 +1315,11 @@ function buildSmallTalkPrompt_(options) {
     '- Keep every expression polite and safe for a workplace and a family chat.',
     '- No brand names, no prices, no politics, no religion, no medical or legal advice.',
     '- Nothing too personal for a first meeting: no questions about age, salary, religion, politics, health or relationship status.',
-    '- The topic must be different from the recent topics above and useful this week.'
+    '- The topic must be different from the recent topics above and useful this week.',
+    '- The LEVEL UP is this same card said longer, so it keeps today\'s question, the same story and the same speaker:',
+    '  ' + RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT + ' paragraphs, ' + RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES + '-' +
+      RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES + ' sentences, ' + RM_DAILY_TALK_LEVEL_UP.MIN_POINTS + '-' +
+      RM_DAILY_TALK_LEVEL_UP.MAX_POINTS + ' expressions. A shorter or longer answer fails the card.'
   ].filter(function (line, index, all) { return line !== '' || all[index - 1] !== ''; });
 
   return {
@@ -1434,6 +1534,9 @@ function normalizeGeneratedContent(parsed, context) {
       ask: normalizeDailyTalkPair_(raw.aaa && raw.aaa.ask)
     },
     messageHouse: normalizeDailyTalkMessageHouse_(raw.messageHouse),
+    // A SMALL_TALK card carries its LEVEL UP section; a business card never does
+    // (NEWS_DRILLS and the old MESSAGE_HOUSE keep exactly the fields they had).
+    levelUp: structureType === 'AAA' ? normalizeDailyTalkLevelUp_(raw.levelUp) : null,
     news: normalizeDailyTalkNews_(raw.news, newsCandidates),
     keywords: normalizeDailyTalkKeywords_(raw.keywords)
   };
@@ -1490,6 +1593,58 @@ function normalizeDailyTalkMessageHouse_(raw) {
     detail: normalizeDailyTalkPair_(value.detail),
     suggestion: normalizeDailyTalkPair_(value.suggestion)
   };
+}
+
+/**
+ * levelUp of a SMALL_TALK card -> {title, lead, englishLabel, pointsLabel,
+ * paragraphs, points}; null when there is nothing to show — a business card, a
+ * row written before 2026-12-01, or an answer that came back without it. The
+ * title and the two sub labels fall back to the publisher's own defaults, so
+ * LEVEL_UP_JSON carries only what the day actually changes.
+ */
+function normalizeDailyTalkLevelUp_(raw) {
+  var value = raw && typeof raw === 'object' ? raw : null;
+  if (!value) return null;
+  var paragraphs = (Array.isArray(value.paragraphs) ? value.paragraphs : []).map(function (paragraph) {
+    return cleanText_(paragraph);
+  }).filter(Boolean);
+  var points = (Array.isArray(value.points) ? value.points : []).map(function (point) {
+    var row = point && typeof point === 'object' ? point : {};
+    return { en: cleanText_(row.en), ko: cleanText_(row.ko), note: cleanText_(row.note) };
+  }).filter(function (point) { return point.en; });
+  if (!paragraphs.length && !points.length) return null;
+  return {
+    title: cleanText_(value.title) || RM_DAILY_TALK_LEVEL_UP.TITLE,
+    lead: cleanText_(value.lead),
+    englishLabel: cleanText_(value.englishLabel) || dailyTalkLevelUpEnglishLabel_(paragraphs),
+    pointsLabel: cleanText_(value.pointsLabel) || RM_DAILY_TALK_LEVEL_UP.POINTS_LABEL,
+    paragraphs: paragraphs,
+    points: points
+  };
+}
+
+/**
+ * How many sentences a block of English holds. Used for the 'ENGLISH · 7
+ * SENTENCES' label and for the 6-8 check. A sentence ends at . ! ? followed by
+ * a space and a capital letter or by the end of the paragraph; a full stop
+ * inside a number or after a title (Mr. / Dr.) does not end a sentence.
+ */
+function dailyTalkSentenceCount_(text) {
+  var body = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!body) return 0;
+  var prepared = body
+    .replace(/([.!?])["'”’)\]]+(?=\s|$)/g, '$1')
+    .replace(/\b(Mr|Mrs|Ms|Dr|St|e\.g|i\.e)\./gi, '$1')
+    .replace(/(\d)\.(\d)/g, '$1$2');
+  var marks = prepared.match(/[.!?]+(?=\s+[A-Z“"'(]|\s*$)/g);
+  return marks ? marks.length : (prepared ? 1 : 0);
+}
+
+/** 'ENGLISH · 7 SENTENCES' — the sub label the magazine prints over the answer. */
+function dailyTalkLevelUpEnglishLabel_(paragraphs) {
+  var count = 0;
+  (paragraphs || []).forEach(function (paragraph) { count += dailyTalkSentenceCount_(paragraph); });
+  return 'ENGLISH · ' + (count || RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES) + ' SENTENCES';
 }
 
 /** {en, ko} from an object, or an English-only string. */
@@ -1600,6 +1755,7 @@ function validateGeneratedContent(content) {
     validateDailyTalkMessageHouse_(value.messageHouse, fail);
   } else {
     validateDailyTalkAaa_(value.aaa, fail);
+    validateDailyTalkLevelUp_(value.levelUp, fail);
   }
   validateDailyTalkStepLinks_(value, fail);
   validateDailyTalkQuestionLink_(value, fail);
@@ -1834,7 +1990,84 @@ function validateDailyTalkSentences_(rows, fail) {
   });
 }
 
-/** STEP 5: one picked sentence said as Answer -> Add -> Ask. */
+/**
+ * LEVEL UP · 중급 MESSAGE HOUSE: three paragraphs of English that add up to 6-8
+ * sentences, a Korean guide line, and 3-4 expressions with a Korean meaning and
+ * a Korean grammar note. Every SMALL_TALK card from 2026-12-01 carries one, so
+ * a card without it is not stored — the repair pass asks for the section again.
+ */
+function validateDailyTalkLevelUp_(value, fail) {
+  var levelUp = value && typeof value === 'object' ? value : null;
+  if (!levelUp) {
+    fail('levelUp', '중급 LEVEL UP 섹션이 없습니다.');
+    return;
+  }
+
+  var lead = String(levelUp.lead || '').trim();
+  if (!lead) {
+    fail('levelUp.lead', '안내 문장이 비어 있습니다.');
+  } else if (!RM_HANGUL_PATTERN.test(lead)) {
+    fail('levelUp.lead', '한글 안내 문장이 없습니다.');
+  }
+
+  var paragraphs = Array.isArray(levelUp.paragraphs) ? levelUp.paragraphs : [];
+  var count = RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT;
+  if (paragraphs.length !== count) {
+    fail('levelUp.paragraphs', '영어 문단은 ' + count + '개여야 합니다.');
+  }
+  var sentences = 0;
+  paragraphs.forEach(function (paragraph, index) {
+    var at = 'levelUp.paragraphs[' + index + ']';
+    var text = String(paragraph === null || paragraph === undefined ? '' : paragraph).trim();
+    if (!text) { fail(at, '비어 있습니다.'); return; }
+    if (RM_HANGUL_PATTERN.test(text)) fail(at, '영어 문단에 한글이 있습니다.');
+    if (!RM_LATIN_PATTERN.test(text)) fail(at, '영어 문단에 영어가 없습니다.');
+    sentences += dailyTalkSentenceCount_(text);
+  });
+  if (paragraphs.length === count &&
+    (sentences < RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES || sentences > RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES)) {
+    fail('levelUp.paragraphs', '영어 문장은 ' + RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES + '~' +
+      RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES + '개여야 합니다: ' + sentences + '개');
+  }
+
+  var points = Array.isArray(levelUp.points) ? levelUp.points : [];
+  if (points.length < RM_DAILY_TALK_LEVEL_UP.MIN_POINTS || points.length > RM_DAILY_TALK_LEVEL_UP.MAX_POINTS) {
+    fail('levelUp.points', '표현은 ' + RM_DAILY_TALK_LEVEL_UP.MIN_POINTS + '~' +
+      RM_DAILY_TALK_LEVEL_UP.MAX_POINTS + '개여야 합니다.');
+  }
+  var seen = {};
+  points.forEach(function (point, index) {
+    var at = 'levelUp.points[' + index + ']';
+    var en = String((point && point.en) || '').trim();
+    var ko = String((point && point.ko) || '').trim();
+    var note = String((point && point.note) || '').trim();
+
+    if (!en) {
+      fail(at + '.en', '영어 표현이 비어 있습니다.');
+    } else {
+      if (RM_HANGUL_PATTERN.test(en)) fail(at + '.en', '영어 표현에 한글이 있습니다.');
+      if (!RM_LATIN_PATTERN.test(en)) fail(at + '.en', '영어 표현에 영어가 없습니다.');
+      if (en.split(/\s+/).filter(Boolean).length > RM_DAILY_TALK_LEVEL_UP.POINT_MAX_WORDS * 2) {
+        fail(at + '.en', '표현이 너무 깁니다.');
+      }
+      var key = en.toLowerCase();
+      if (seen[key]) fail(at + '.en', '표현이 중복됩니다.');
+      seen[key] = true;
+    }
+    if (!ko) {
+      fail(at + '.ko', '한글 뜻이 비어 있습니다.');
+    } else if (!RM_HANGUL_PATTERN.test(ko)) {
+      fail(at + '.ko', '한글 뜻이 없습니다.');
+    }
+    // A grammar point is Korean (which 계속적 용법); an expression without one
+    // leaves it empty on purpose.
+    if (note && !RM_HANGUL_PATTERN.test(note)) fail(at + '.note', '문법 포인트는 한글로 적습니다.');
+  });
+}
+
+/**
+ * STEP 5: one picked sentence said as Answer -> Add -> Ask.
+ */
 function validateDailyTalkAaa_(value, fail) {
   var aaa = value || {};
   var pick = Number(aaa.pick || 0);

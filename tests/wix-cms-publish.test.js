@@ -958,3 +958,107 @@ describe('publish result in 콘텐츠대기열', () => {
     assert.equal(isValidWixPostUrl('https://www.ryanmembers.com/rm-magazine/'), false);
   });
 });
+
+// --- the optional LEVEL UP section (2026-11-30) ----------------------------
+
+const LEVEL_UP = {
+  title: 'LEVEL UP · 중급 MESSAGE HOUSE',
+  lead: '같은 주제를 오픽 답변 길이로 늘려 말해 봅니다. 시제를 바꾸고 관계대명사와 분사구문을 넣었어요.',
+  englishLabel: 'ENGLISH · 7 SENTENCES',
+  pointsLabel: '핵심 표현 & 문법 포인트',
+  paragraphs: [
+    'After finishing the exhausting work of kimjang, most Koreans sit down to enjoy tender boiled pork wrapped in freshly made kimchi.',
+    'A crisp, off-dry Riesling offers bright acidity and a touch of sweetness, which cuts right through the richness of the pork.',
+    'I actually tried that combination with a bottle of GlenDronach last winter.'
+  ],
+  points: [
+    { en: 'bright acidity / cut through the richness', ko: '상큼한 산미 / 기름진 풍미를 깔끔하게 잡아주다', note: 'which 계속적 용법' },
+    { en: 'Aged in sherry casks, ~', ko: '셰리 캐스크에서 숙성되어 ~', note: '수동 분사구문' }
+  ]
+};
+
+function levelUpItem(levelUp) {
+  return Object.assign({}, ITEM, { levelUpJson: typeof levelUp === 'string' ? levelUp : JSON.stringify(levelUp) });
+}
+
+describe('Daily Talk CMS body — LEVEL UP section', () => {
+  test('a row without LEVEL_UP_JSON renders exactly the five-step blocks it did before', () => {
+    assert.deepEqual(richTexts({ ...ITEM, levelUpJson: '' }), richTexts(ITEM));
+    assert.deepEqual(richTexts({ ...ITEM, levelUpJson: undefined }), richTexts(ITEM));
+  });
+
+  test('a malformed or empty LEVEL_UP_JSON changes nothing', () => {
+    assert.deepEqual(richTexts(levelUpItem('{not json')), richTexts(ITEM));
+    assert.deepEqual(richTexts(levelUpItem({ paragraphs: [], points: [] })), richTexts(ITEM));
+  });
+
+  test('the section sits under STEP 5, title first, then the answer, then the expressions', () => {
+    const texts = richTexts(levelUpItem(LEVEL_UP));
+    const step5 = texts.indexOf('STEP 5 · AAA IN ACTION');
+    const title = texts.indexOf('LEVEL UP · 중급 MESSAGE HOUSE');
+    const lead = texts.indexOf(LEVEL_UP.lead);
+    const englishLabel = texts.indexOf('ENGLISH · 7 SENTENCES');
+    const pointsLabel = texts.indexOf('핵심 표현 & 문법 포인트');
+    assert.ok(step5 > -1 && title > step5, 'LEVEL UP follows STEP 5');
+    assert.ok(lead > title && englishLabel > lead, 'guide line, then the English label');
+    assert.ok(texts.indexOf(LEVEL_UP.paragraphs[0]) > englishLabel, 'answer paragraphs follow the label');
+    assert.ok(pointsLabel > texts.indexOf(LEVEL_UP.paragraphs[2]), 'points label closes the answer');
+    assert.equal(texts.filter((text) => text === 'LEVEL UP · 중급 MESSAGE HOUSE').length, 1);
+  });
+
+  test('the answer keeps its paragraph breaks and every expression its meaning and grammar point', () => {
+    const texts = richTexts(levelUpItem(LEVEL_UP));
+    LEVEL_UP.paragraphs.forEach((paragraph) => assert.includes(texts, paragraph));
+    assert.includes(texts, 'bright acidity / cut through the richness\n상큼한 산미 / 기름진 풍미를 깔끔하게 잡아주다 (which 계속적 용법)');
+    assert.includes(texts, 'Aged in sherry casks, ~\n셰리 캐스크에서 숙성되어 ~ (수동 분사구문)');
+  });
+
+  test('contentHtml mirrors the section with the level-up classes', () => {
+    const html = buildDailyTalkCmsData_(levelUpItem(LEVEL_UP)).contentHtml;
+    assert.includes(html, '<h3 class="dt-step-title dt-levelup-title">LEVEL UP · 중급 MESSAGE HOUSE</h3>');
+    assert.includes(html, '<h3 class="dt-levelup-label">ENGLISH · 7 SENTENCES</h3>');
+    assert.includes(html, '<p class="dt-levelup-para">');
+    assert.includes(html, '<h3 class="dt-levelup-label">핵심 표현 &amp; 문법 포인트</h3>');
+    assert.includes(html, '<p class="dt-levelup-point">');
+  });
+
+  test('the labels fall back to the defaults when the payload omits them', () => {
+    const texts = richTexts(levelUpItem({ paragraphs: [LEVEL_UP.paragraphs[0]] }));
+    assert.includes(texts, 'LEVEL UP · 중급 MESSAGE HOUSE');
+    assert.includes(texts, 'ENGLISH · 7 SENTENCES');
+  });
+
+  test('the queue has a LEVEL_UP_JSON column the publisher reads', () => {
+    assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'LEVEL_UP_JSON');
+  });
+
+  test('a card with a levelUp block writes it into the queue row', () => {
+    const headerMap = { CONTENT_ID: 1, 발송일: 2, 트랙: 3, 상태: 5, CHUNKS_JSON: 10, WORD_ORDER_JSON: 24,
+      STRUCTURE_JSON: 25, SUBSTITUTIONS_JSON: 26, LEVEL_UP_JSON: 27, 카카오본문: 16 };
+    const row = buildQueueRowValues(headerMap, {
+      track: 'SMALL_TALK',
+      topicEn: 'Kimjang and Boiled Pork',
+      topicKo: '김장하고 수육 한 점',
+      snackEn: 'Kimjang is a Korean tradition.',
+      snackKo: '김장은 한국의 전통이에요.',
+      words: [{ en: 'tradition', ko: '전통' }, { en: 'boiled pork', ko: '삶은 돼지고기(수육)' }, { en: 'combination', ko: '조합, 어우러짐' }],
+      sentences: [
+        { ko: '김장은 겨울을 대비해 김치를 담그는 한국의 전통이에요.', en: 'Kimjang is a Korean tradition of making kimchi for winter.', order: [{ role: '누가', text: '김장은' }, { role: '한다', text: '이다' }] },
+        { ko: '김치를 담근 뒤에는 많은 가족들이 수육이랑 갓 담근 김치를 함께 즐겨요.', en: 'After making it, many families enjoy boiled pork and fresh kimchi together.', order: [{ role: '누가', text: '많은 가족들은' }, { role: '한다', text: '즐긴다' }] },
+        { ko: '이 조합으로 드셔 보신 적 있으세요?', en: 'Have you ever tried that combination?', order: [{ role: '한다', text: '~해 본 적 있나요' }, { role: '누가', text: '당신은' }] }
+      ],
+      aaa: { pick: 1, answer: { en: 'Kimjang is a Korean tradition of making kimchi for winter.', ko: '김장은 겨울을 대비해 김치를 담그는 한국의 전통이에요.' }, add: { en: 'After making it, many families enjoy boiled pork and fresh kimchi together.', ko: '김치를 담근 뒤에는 많은 가족들이 수육이랑 갓 담근 김치를 함께 즐겨요.' }, ask: { en: 'Have you ever tried that combination?', ko: '이 조합으로 드셔 보신 적 있으세요?' } },
+      levelUp: LEVEL_UP,
+      questionEn: 'What is kimjang, and what do people usually eat after making kimchi?'
+    }, { contentId: 'SMALL_TALK-20261201-kimjang-and-boiled-pork', sendDate: '2026-12-01', status: 'APPROVED' });
+    assert.includes(row[26], 'LEVEL UP · 중급 MESSAGE HOUSE');
+    assert.includes(row[26], 'which 계속적 용법');
+    assert.includes(row[9], '어우러짐');
+  });
+
+  test('a card without a levelUp block leaves that cell empty', () => {
+    const headerMap = { CONTENT_ID: 1, LEVEL_UP_JSON: 27 };
+    const row = buildQueueRowValues(headerMap, { track: 'SMALL_TALK', topicEn: 'X', topicKo: '엑스', snackEn: 'X.', snackKo: '엑스.' }, {});
+    assert.equal(row[26], '');
+  });
+});

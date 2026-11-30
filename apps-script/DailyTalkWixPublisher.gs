@@ -80,10 +80,19 @@ function runDailyTalkPipeline(options) {
     var audience = testMode ? [] : getAudienceForSend_().recipients;
     var sessionSentKeys = {}; // contentId+phone already accepted in this run
     var results = [];
+    var todayKey = normalizeDailyTalkDateKey_(new Date());
 
     items.forEach(function (item) {
       if (item.status !== 'APPROVED' && item.status !== 'PUBLISHED') return;
       if (item.status === 'SENT') return;
+      // A card dated tomorrow or later waits for its own morning: the queue can
+      // hold the next day's approved card overnight (2026-11-30: the 12/02 card
+      // when 12/01 went out with a different topic). A row without a send date
+      // keeps the old behaviour.
+      if (item.sendDateKey && todayKey && item.sendDateKey > todayKey) {
+        results.push({ contentId: item.contentId, ok: true, sentCount: 0, reason: 'NOT_DUE', sendDate: item.sendDateKey });
+        return;
+      }
       try {
         if (!item.wixContentUrl) {
           var published = publishDailyTalkToWix_(item, settings);
@@ -507,15 +516,97 @@ var RM_DAILY_TALK_LESSON = Object.freeze({
 /** One structured block of the article; tag is the richest HTML tag it needs. */
 function buildDailyTalkLessonBlocks_(item, words) {
   var value = item || {};
+  // An optional LEVEL UP section rides under STEP 5 (2026-11-30). A row without
+  // LEVEL_UP_JSON produces exactly the blocks it did before.
+  var levelUp = parseDailyTalkLevelUp_(value.levelUpJson);
   // A business news card carries its own structure: news briefing + keywords.
   var newsCard = parseDailyTalkNewsPayload_(value.structureJson);
-  if (newsCard) return buildDailyTalkNewsBlocks_(value, newsCard);
+  if (newsCard) return withDailyTalkLevelUpBlocks_(buildDailyTalkNewsBlocks_(value, newsCard), levelUp);
   var list = words || normalizeDailyTalkChunks_(value.chunksJson);
   var rows = parseDailyTalkSentenceRows_(value.wordOrderJson);
   if (rows.length) {
-    return buildDailyTalkFiveStepBlocks_(value, list, rows, parseDailyTalkStep5_(value.structureJson));
+    return withDailyTalkLevelUpBlocks_(buildDailyTalkFiveStepBlocks_(value, list, rows, parseDailyTalkStep5_(value.structureJson)), levelUp);
   }
-  return buildDailyTalkLegacyBlocks_(value, list);
+  return withDailyTalkLevelUpBlocks_(buildDailyTalkLegacyBlocks_(value, list), levelUp);
+}
+
+/**
+ * LEVEL_UP_JSON -> {title, lead, englishLabel, pointsLabel, paragraphs, points};
+ * null when the row has no LEVEL UP section.
+ *
+ *   { "title": "LEVEL UP · 중급 MESSAGE HOUSE",
+ *     "lead": "<한국어 안내 한 줄>",
+ *     "englishLabel": "ENGLISH · 7 SENTENCES",
+ *     "pointsLabel": "핵심 표현 & 문법 포인트",
+ *     "paragraphs": ["<문단 1>", "<문단 2>"],
+ *     "points": [{ "en": "bright acidity", "ko": "상큼한 산미", "note": "which 계속적 용법" }] }
+ */
+function parseDailyTalkLevelUp_(value) {
+  var raw = safeJsonParse(String(value === null || value === undefined ? '' : value), null);
+  if (!raw || typeof raw !== 'object') return null;
+
+  function text(key) {
+    return String(raw[key] === null || raw[key] === undefined ? '' : raw[key]).trim();
+  }
+
+  var paragraphs = (Array.isArray(raw.paragraphs) ? raw.paragraphs : []).map(function (paragraph) {
+    return String(paragraph === null || paragraph === undefined ? '' : paragraph).trim();
+  }).filter(Boolean);
+  var points = (Array.isArray(raw.points) ? raw.points : []).map(function (point) {
+    return {
+      en: String((point && point.en) || '').trim(),
+      ko: String((point && point.ko) || '').trim(),
+      note: String((point && point.note) || '').trim()
+    };
+  }).filter(function (point) { return point.en; });
+  if (!paragraphs.length && !points.length) return null;
+
+  return {
+    title: text('title') || 'LEVEL UP · 중급 MESSAGE HOUSE',
+    lead: text('lead'),
+    englishLabel: text('englishLabel') || 'ENGLISH · 7 SENTENCES',
+    pointsLabel: text('pointsLabel') || '핵심 표현 & 문법 포인트',
+    paragraphs: paragraphs,
+    points: points
+  };
+}
+
+/**
+ * Appends the LEVEL UP blocks after the lesson: a title, a Korean guide line,
+ * the longer answer's paragraphs under a sub label, then the expressions under
+ * their own sub label. The sub labels are headings 3 too, so the article keeps
+ * one flat list of headings and paragraphs the page renderer already reads.
+ */
+function withDailyTalkLevelUpBlocks_(blocks, levelUp) {
+  var list = blocks || [];
+  if (!levelUp) return list;
+
+  function push(tag, text, cls, marker) {
+    var body = String(text === null || text === undefined ? '' : text).trim();
+    if (!body) return;
+    list.push({ tag: tag, text: body, cls: cls || '', marker: marker || '' });
+  }
+
+  push('h3', levelUp.title, 'dt-step-title dt-levelup-title', 'LEVELUP');
+  push('p', levelUp.lead, 'dt-lead', 'LEVELUP_LEAD');
+
+  if (levelUp.paragraphs.length) {
+    push('h3', levelUp.englishLabel, 'dt-levelup-label', 'LEVELUP_ENGLISH');
+    levelUp.paragraphs.forEach(function (paragraph) {
+      push('p', paragraph, 'dt-levelup-para', 'LEVELUP_PARA');
+    });
+  }
+
+  if (levelUp.points.length) {
+    push('h3', levelUp.pointsLabel, 'dt-levelup-label', 'LEVELUP_POINTS');
+    levelUp.points.forEach(function (point) {
+      var lines = [point.en];
+      if (point.ko) lines.push(point.ko + (point.note ? ' (' + point.note + ')' : ''));
+      push('p', lines.join('\n'), 'dt-levelup-point', 'LEVELUP_POINT');
+    });
+  }
+
+  return list;
 }
 
 /**
@@ -1142,6 +1233,7 @@ function readQueueRows_(sheet) {
       rowNumber: index + RM_DAILY_TALK_CONFIG.QUEUE_HEADER_ROW + 1,
       contentId: String(cell_(row, headerMap, 'CONTENT_ID') || '').trim(),
       sendDate: cell_(row, headerMap, '발송일'),
+      sendDateKey: normalizeDailyTalkDateKey_(cell_(row, headerMap, '발송일')),
       track: normalizeTrack(cell_(row, headerMap, '트랙')) || RM_TRACKS.SMALL_TALK,
       level: cell_(row, headerMap, '레벨'),
       status: String(cell_(row, headerMap, '상태') || '').trim().toUpperCase(),
@@ -1152,6 +1244,7 @@ function readQueueRows_(sheet) {
       chunksJson: cell_(row, headerMap, 'CHUNKS_JSON'),
       wordOrderJson: cell_(row, headerMap, 'WORD_ORDER_JSON'),
       structureJson: cell_(row, headerMap, 'STRUCTURE_JSON'),
+      levelUpJson: cell_(row, headerMap, 'LEVEL_UP_JSON'),
       substitutionsJson: cell_(row, headerMap, 'SUBSTITUTIONS_JSON'),
       modelEn: cell_(row, headerMap, 'MODEL_EN'),
       modelKo: cell_(row, headerMap, 'MODEL_KO'),

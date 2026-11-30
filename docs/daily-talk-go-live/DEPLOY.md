@@ -225,6 +225,42 @@ listOpenAiModels()                                   // 이 키로 쓸 수 있�
 * 2026-11-20 이전에 생성된 행(옛 4단계 JSON)은 게시할 때 예전 4단계 본문으로 나간다
   (`buildDailyTalkLegacyBlocks_`) — 이미 발행된 기사와 같은 모양.
 
+### LEVEL UP · 중급 Message House (2026-11-30 추가, 선택)
+
+같은 주제를 초급 STEP 1~5보다 길게(오픽 답변 분량) 말하는 중급 섹션. **그날 행에 데이터가 있을 때만**
+STEP 5 아래에 한 카드로 붙고, 없으면 예전과 완전히 같은 글이 나간다(기존 11/24~11/30 글 회귀 없음).
+
+| 항목 | 값 |
+| --- | --- |
+| 시트 컬럼 | `LEVEL_UP_JSON` (AA열, `ensureQueueHeaderColumns_`가 `STEP_HEADERS`로 자동 추가) |
+| 생성기 입력 | 콘텐츠 객체의 `levelUp` — `buildQueueRowValues`가 그대로 `LEVEL_UP_JSON`에 쓴다 |
+| 게시 | `parseDailyTalkLevelUp_` → `withDailyTalkLevelUpBlocks_`가 `contentRich`·`contentHtml` 끝에 h3/p 블록 11개를 붙인다 |
+| 화면 | `wix/rm-magazine/rm-daily-talk.js`의 `parseLevelUp`/`renderLevelUp`이 `LEVEL UP` 배지 카드로 그린다 |
+
+```json
+{
+  "title": "LEVEL UP · 중급 MESSAGE HOUSE",
+  "lead": "같은 주제를 오픽 답변 길이로 늘려 말해 봅니다. 시제를 바꾸고 관계대명사와 분사구문을 넣었어요.",
+  "englishLabel": "ENGLISH · 7 SENTENCES",
+  "pointsLabel": "핵심 표현 & 문법 포인트",
+  "paragraphs": ["<영어 문단 1>", "<영어 문단 2>"],
+  "points": [
+    { "en": "bright acidity / cut through the richness", "ko": "상큼한 산미 / 기름진 품위를 깔끔하게 잡아주다", "note": "which 계속적 용법" }
+  ]
+}
+```
+
+* `title`·`englishLabel`·`pointsLabel`은 생략하면 위 기본값을 쓴다. `points[].note`는 화면에서
+  회색 알약(문법 포인트)으로 붙고, 게시 본문에서는 `한글 뜻 (note)` 괄호로 들어간다.
+* 자동 생성기는 **아직 이 섹션을 만들지 않는다**(프롬프트·검증 미포함). 데이터만 있으면 매일 실을 수 있도록
+  시트·게시기·화면이 준비된 상태다.
+
+### 발송은 발송일이 온 행만 (2026-11-30)
+
+`runDailyTalkPipeline`은 `발송일`이 **오늘 이후인 행을 건너뛴다**(`NOT_DUE`). 다음 날 카드를 전날 밤에
+`APPROVED`로 미리 넣어 두는 운영(21:00 시안 → 08:00 발송)에서, 아침 트리거가 모레 카드까지 같이 보내지
+않게 한다. `발송일`이 빈 옛 행은 예전처럼 그대로 대상이다.
+
 ### BUSINESS — 오늘의 경제·비즈니스 뉴스 + 키워드 5개 + 패턴 드릴 10문장 (2026-11-21 개편)
 
 업무 영어 콘텐츠는 지어낸 상황이 아니라 **그날 실제 경제·산업 뉴스**로 만든다.

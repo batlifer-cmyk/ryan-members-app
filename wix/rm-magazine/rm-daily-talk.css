@@ -382,6 +382,79 @@
   border-color: #e2d6da;
 }
 
+/* --- LEVEL UP section (2026-11-30 onward) -------------------------------- */
+/* The same topic said longer, for students past the three-sentence answer.
+   A card of its own so a beginner can stop at STEP 5 without missing anything. */
+#rmdt-root .rmdt-card.is-levelup {
+  --rmdt-tone: #5a3a12;
+  --rmdt-tint: #f6eddd;
+  border-color: #e7ddc9;
+}
+#rmdt-root .rmdt-card.is-levelup .rmdt-step {
+  background: var(--rmdt-ink);
+  color: #f8f0df;
+  letter-spacing: 0.12em;
+}
+#rmdt-root .rmdt-lvl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin: 2px 0 0;
+}
+#rmdt-root .rmdt-lvl-para {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: #23392f;
+}
+#rmdt-root .rmdt-lvl-sub {
+  margin: 18px 0 9px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #8b948d;
+  text-transform: uppercase;
+}
+#rmdt-root .rmdt-lvl-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#rmdt-root .rmdt-lvl-point {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--rmdt-cream);
+  border: 1px solid #f0ebdf;
+}
+#rmdt-root .rmdt-lvl-exp {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--rmdt-green);
+}
+#rmdt-root .rmdt-lvl-mean {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--rmdt-muted);
+}
+#rmdt-root .rmdt-lvl-note {
+  display: inline-block;
+  margin-top: 7px;
+  padding: 2px 9px 3px;
+  border-radius: 999px;
+  background: var(--rmdt-tint);
+  color: var(--rmdt-tone);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
 /* --- business news card (2026-11-21 onward) ------------------------------ */
 /* ONE news briefing, then five keyword cards. Each card is short on purpose:
    the phone screen shows the headline and two drills without scrolling a wall
@@ -906,6 +979,8 @@
   #rmdt-root .rmdt-english-text { font-size: 16px; }
   /* the keyword cards must stay readable at arm's length */
   #rmdt-root .rmdt-news-headline { font-size: 18px; }
+  #rmdt-root .rmdt-lvl-para { font-size: 15px; }
+  #rmdt-root .rmdt-lvl-exp { font-size: 13px; }
   #rmdt-root .rmdt-news-line { font-size: 14px; }
   #rmdt-root .rmdt-kw-title { font-size: 18px; }
   #rmdt-root .rmdt-drill-en { font-size: 15.5px; }

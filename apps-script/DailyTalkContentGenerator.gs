@@ -88,7 +88,7 @@ var RM_DAILY_TALK_GEN = Object.freeze({
   PUBLISH_HEADERS: ['WIX_CONTENT_URL', 'WIX_POST_ID', 'WIX_PUBLISHED_AT', 'KAKAO_LINK_SENT_AT'],
   // The Ryan Members lesson columns. These columns are added to an existing
   // 콘텐츠대기열 by ensureQueueHeaderColumns_ and read by the Wix publisher.
-  STEP_HEADERS: ['WORD_ORDER_JSON', 'STRUCTURE_JSON', 'SUBSTITUTIONS_JSON'],
+  STEP_HEADERS: ['WORD_ORDER_JSON', 'STRUCTURE_JSON', 'SUBSTITUTIONS_JSON', 'LEVEL_UP_JSON'],
   TEXT_FIELDS: ['topicEn', 'topicKo', 'snackEn', 'snackKo'],
   // The fields every card has; step 5 adds `aaa` (small talk) or
   // `messageHouse` (business) — see dailyTalkContentFields().
@@ -2182,6 +2182,10 @@ function buildQueueRowValues(headerMap, content, meta) {
   }
 
   put('SOURCES', info.sources || '');
+  // Optional LEVEL UP section (2026-11-30): the card carries it in `levelUp`.
+  // A card without one writes an empty cell and renders exactly as before.
+  var levelUp = value.levelUp && typeof value.levelUp === 'object' ? value.levelUp : null;
+  put('LEVEL_UP_JSON', levelUp ? JSON.stringify(levelUp) : '');
   put('카카오본문', buildKakaoTeaser(value));
   put('생성시각', info.generatedAt || '');
   put('발송시각', '');

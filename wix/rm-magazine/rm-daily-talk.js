@@ -48,6 +48,13 @@
   var MESSAGE_HOUSE_INFO = { name: 'MESSAGE HOUSE', ko: '결론 → 근거 → 디테일' };
   // The business news card (2026-11-21 onward).
   var NEWS_INFO = { name: 'TODAY\'S BUSINESS NEWS', ko: '오늘의 경제·비즈니스 뉴스' };
+  // The LEVEL UP section (2026-11-30 onward): the same topic said longer, at
+  // an upper level. Only days that carry it show the card.
+  var CONTENT_LEVEL_UP = {
+    name: 'LEVEL UP',
+    sub: '중급 · 오픽 답변형',
+    pointsLabel: '핵심 표현 & 문법 포인트'
+  };
   var KEYWORD_SUB = '표현 + 드릴 2문장';
   var MARKS = '①②③④';
   var ROLE_LABELS = { '누가': '누가', '한다': '한다', '무엇을': '무엇을', '어디서': '어디서', '언제': '언제', '어떻게': '어떻게' };
@@ -138,13 +145,15 @@
   }
 
   /**
-   * What a heading starts: a STEP card, the business news briefing, or one
-   * KEYWORD card. Any other heading keeps the paragraph in its section.
+   * What a heading starts: a STEP card, the business news briefing, one
+   * KEYWORD card, or the optional LEVEL UP section under STEP 5. Any other
+   * heading keeps the paragraph in its section.
    */
   function headingKind(text) {
     var value = String(text || '');
     var step = /^STEP\s*([1-6])\b/i.exec(value);
     if (step) return { kind: 'step', step: Number(step[1]) };
+    if (/^LEVEL\s*UP\b/i.test(value)) return { kind: 'levelup', step: 0 };
     if (/^TODAY'?S\s+(?:BUSINESS\s+)?NEWS\b/i.test(value)) return { kind: 'news', step: 0 };
     var keyword = /^KEYWORD\s*([1-9])\b/i.exec(value);
     if (keyword) return { kind: 'keyword', step: 0, index: Number(keyword[1]) };
@@ -511,6 +520,78 @@
     return card;
   }
 
+  // --- LEVEL UP section (2026-11-30 onward) --------------------------------
+
+  /**
+   * LEVEL UP: the Korean guide line, the longer answer's paragraphs under a
+   * sub label, and one paragraph per expression ('<expression>' then
+   * '<meaning> (<grammar point>)') under the points label.
+   */
+  function parseLevelUp(nodes) {
+    var data = { lead: '', paragraphs: [], points: [] };
+    var mode = 'lead';
+    nodes.forEach(function (node) {
+      if (node.tag === 'h2' || node.tag === 'h3' || node.tag === 'h4') {
+        // Any sub label other than the expressions one starts the answer text.
+        mode = /핵심\s*표현|KEY\s*EXPRESSIONS/i.test(node.text) ? 'points' : 'body';
+        return;
+      }
+      var text = node.text;
+      if (!text) return;
+      if (mode === 'lead') {
+        data.lead = data.lead ? data.lead + ' ' + text : text;
+        return;
+      }
+      if (mode === 'points') {
+        var meaning = node.lines.slice(1).join(' ').trim();
+        var note = /\s*\(([^()]+)\)\s*$/.exec(meaning);
+        var cleanMeaning = note ? meaning.slice(0, note.index).trim() : meaning;
+        data.points.push({ en: node.lines[0] || '', ko: cleanMeaning, note: note ? note[1].trim() : '' });
+        return;
+      }
+      data.paragraphs.push(text);
+    });
+    return data;
+  }
+
+  /** LEVEL UP — a plum card under STEP 5, only when the day carries one. */
+  function renderLevelUp(data, title) {
+    if (!data.paragraphs.length && !data.points.length) return null;
+    var card = make('section', 'rmdt-card is-levelup');
+    card.setAttribute('data-step', 'levelup');
+    var head = make('div', 'rmdt-head');
+    head.appendChild(make('span', 'rmdt-step', 'LEVEL UP'));
+    var names = make('div', 'rmdt-names');
+    names.appendChild(make('h3', 'rmdt-name', sectionName(title, 'MESSAGE HOUSE')));
+    names.appendChild(make('span', 'rmdt-sub', CONTENT_LEVEL_UP.sub));
+    head.appendChild(names);
+    card.appendChild(head);
+    if (data.lead) card.appendChild(make('p', 'rmdt-lead', data.lead));
+
+    if (data.paragraphs.length) {
+      var body = make('div', 'rmdt-lvl-body');
+      data.paragraphs.forEach(function (paragraph) {
+        body.appendChild(make('p', 'rmdt-lvl-para', paragraph));
+      });
+      card.appendChild(body);
+    }
+
+    if (data.points.length) {
+      card.appendChild(make('h3', 'rmdt-lvl-sub', CONTENT_LEVEL_UP.pointsLabel));
+      var list = make('ul', 'rmdt-lvl-points');
+      data.points.forEach(function (point) {
+        var item = make('li', 'rmdt-lvl-point');
+        item.appendChild(make('span', 'rmdt-lvl-exp', point.en));
+        if (point.ko) item.appendChild(make('span', 'rmdt-lvl-mean', point.ko));
+        if (point.note) item.appendChild(make('span', 'rmdt-lvl-note', point.note));
+        list.appendChild(item);
+      });
+      card.appendChild(list);
+    }
+
+    return card;
+  }
+
   // --- section parsers (business news card, 2026-11-21 onward) -------------
 
   /**
@@ -861,6 +942,7 @@
     var lesson = sections.filter(function (section) { return section.kind === 'step'; });
     var keywordSections = sections.filter(function (section) { return section.kind === 'keyword'; });
     var newsSections = sections.filter(function (section) { return section.kind === 'news'; });
+    var levelUpSection = sections.filter(function (section) { return section.kind === 'levelup'; })[0] || null;
     if (!lesson.length && !keywordSections.length) return null;
 
     var fiveStep = lesson.some(function (section) { return section.step >= 5; });
@@ -878,6 +960,12 @@
     var rendered = cards.filter(Boolean).length;
     cards.forEach(function (card) { if (card) article.appendChild(card); });
     if (!rendered) return null;
+
+    // LEVEL UP sits under STEP 5 (2026-11-30); a day without one adds nothing.
+    if (levelUpSection) {
+      var levelUpCard = renderLevelUp(parseLevelUp(levelUpSection.nodes), levelUpSection.title);
+      if (levelUpCard) article.appendChild(levelUpCard);
+    }
 
     article.appendChild(renderCta());
 

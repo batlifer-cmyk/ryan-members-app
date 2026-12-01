@@ -189,11 +189,22 @@ var RM_DAILY_TALK_MESSAGE_HOUSE = Object.freeze({
  *
  * The learner has answered today's question in three short lines. This section
  * says the same everyday answer the way an OPIc answer is said: three
- * paragraphs, six to eight longer sentences, the tense moving where the story
- * needs it (present, present perfect, past), a relative clause (which / that /
- * who) and a participle phrase in place, plus one or two intermediate words of
- * the textbook unit. Same speaker, same scene, same story as Steps 1-5 — a
- * longer answer, not a different one, and still plain spoken English.
+ * paragraphs, six to eight longer sentences, a relative clause (which / that /
+ * who) in place, at most one participle phrase, plus one or two intermediate
+ * words of the textbook unit. Same speaker, same scene, same story as Steps
+ * 1-5 — a longer answer, not a different one, and still plain spoken English.
+ *
+ * Three rules the learner asked for on 2026-12-01, after reading a draft whose
+ * three paragraphs all opened with a participle phrase:
+ *   1. One participle phrase at most in the whole section (never opening two
+ *      paragraphs with one) — the model may otherwise turn a garnish into a
+ *      pattern that sounds written, not spoken.
+ *   2. Mid-level tense is required, not optional: at least one present perfect
+ *      progressive (has/have been -ing) and one past perfect (had + p.p.).
+ *   3. Every expression's `note` is a Korean grammar tip naming what that
+ *      expression does in an answer, so the section is also a study sheet; at
+ *      least two of them name a grammar point, and the grammar name stays out
+ *      of the English `en`.
  *
  * The publisher (`parseDailyTalkLevelUp_`) and the magazine script
  * (`parseLevelUp` / `renderLevelUp`) read this shape. A row without it renders
@@ -207,8 +218,36 @@ var RM_DAILY_TALK_LEVEL_UP = Object.freeze({
   MAX_SENTENCES: 8,
   MIN_POINTS: 3,
   MAX_POINTS: 4,
-  POINT_MAX_WORDS: 10
+  POINT_MAX_WORDS: 10,
+  // 2026-12-01: the learner read a draft that opened all three paragraphs with a
+  // participle phrase and could not see a mid-level tense in the answer.
+  MAX_PARTICIPLE_PHRASES: 1,
+  MIN_GRAMMAR_NOTES: 2
 });
+
+/**
+ * Words that end in -ing / -ed / -en but do not open a participle phrase, so a
+ * plain adverb or noun at the head of a sentence is not counted as one.
+ */
+var RM_DAILY_TALK_NON_PARTICIPLE_WORDS = Object.freeze({
+  indeed: true, instead: true, ahead: true, need: true, speed: true, feed: true,
+  bed: true, red: true, shed: true, hundred: true, weekend: true, friend: true,
+  morning: true, evening: true, nothing: true, something: true, everything: true,
+  anything: true, during: true, wedding: true, ending: true, building: true,
+  meeting: true, feeling: true, shopping: true, cooking: true, coming: true,
+  going: true, thing: true, spring: true, king: true, ring: true, string: true
+});
+
+/**
+ * The English past participles that do not end in -ed / -en (held, built, made
+ * ...), so "Held along the beach, it ..." is still seen as a participle phrase
+ * and "had built" as a past perfect.
+ */
+var RM_DAILY_TALK_IRREGULAR_PARTICIPLES = '(?:been|gone|done|seen|taken|given|written|spoken|broken|chosen|known|shown|grown|' +
+  'thrown|flown|drawn|eaten|fallen|forgotten|gotten|hidden|ridden|risen|shaken|stolen|sworn|torn|worn|begun|' +
+  'drunk|sung|swum|rung|run|come|become|made|said|told|found|held|kept|left|lost|met|paid|sold|sent|spent|built|' +
+  'caught|taught|thought|brought|bought|fought|sought|felt|heard|meant|slept|stood|understood|won|got|put|set|cut|' +
+  'hit|read|shut|let|cost|hurt|hung|struck|stuck|led|fed|bled|dealt|woken)';
 
 /** The practice cue stored in YOUR_TURN_* (the CMS keeps the field non-empty). */
 var RM_DAILY_TALK_PRACTICE_CUE = Object.freeze({
@@ -1170,10 +1209,18 @@ function buildSmallTalkPrompt_(options) {
     'a little longer about the same everyday thing.',
     'It is still the same speaker, the same scene and the same story as Steps 1-5; it is a longer answer, never a different one,',
     'and it never repeats the three short sentences word for word.',
-    'What makes it 중급 is the grammar it can hold, not fancier words: the tense moves where the story needs it (present,',
-    'present perfect, past), two ideas join through a relative clause (which / that / who), a participle phrase',
-    '(Aged in sherry casks, it ...) or a time clause (when I was a kid, ...), and one or two of the unit\'s intermediate words',
-    'sit naturally in it. About 25 words is the ceiling for one LEVEL UP sentence; the 16-word rule above is for Steps 1-5.',
+    'What makes it 중급 is the grammar it can hold, not fancier words: the tense moves where the story needs it,',
+    'and the answer always carries mid-level tense, not just present and past — at least one present perfect progressive',
+    '(has been -ing / I\'ve been -ing: something that started before and is still going) and at least one past perfect',
+    '(had + p.p. / hadn\'t + p.p.: what was already true before the moment being told), each where the story needs it.',
+    'Two ideas join through a relative clause (which / that / who) or a time clause (when I was a kid, ...), and one or two',
+    'of the unit\'s intermediate words sit naturally in it.',
+    'A participle phrase (Aged in sherry casks, it ... / Lined with cafes, ...) is one garnish, not a pattern: at most ONE',
+    'in the whole section, never two paragraphs opening the same way, and every other sentence starts with its subject.',
+    'Below the answer sit three or four expressions from it, and each one\'s Korean note names the grammar that',
+    'expression does in an answer (현재완료진행 / 과거완료 / which 계속적 용법 / 분사구문 ...), so the section also works',
+    'as a grammar sheet: at least two notes name a grammar point, and the grammar name never goes inside the English expression.',
+    'About 25 words is the ceiling for one LEVEL UP sentence; the 16-word rule above is for Steps 1-5.',
     'It is still spoken English, said out loud: no essay voice, no “in conclusion”, no literary image, no personified object,',
     'no exaggeration that only works on paper. A longer answer is not a cleverer one.',
     'Its last line hands the turn back with a longer question than the card\'s ③ (Have you ever tried ...? / What about you —',
@@ -1265,18 +1312,24 @@ function buildSmallTalkPrompt_(options) {
     '  "paragraphs" = exactly ' + RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT + ' strings, ' + RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES + '-' +
       RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES + ' English sentences in total, 2-3 per paragraph.',
     '  Paragraph 1 answers again in one longer sentence and adds the concrete detail that makes it real.',
-    '  Paragraph 2 is the reason, the example or the short story — that is where a sentence grows: change the tense',
-    '  (I have tried ..., I used to ..., last winter I ...) and join two ideas with which / that / who, a participle phrase',
-    '  (Aged in sherry casks, it ...) or a time clause (when I was a kid, ...).',
+    '  Paragraph 2 is the reason, the example or the short story — that is where a sentence grows:',
+    '  join two ideas with which / that / who or a time clause (when I was a kid, ...).',
     '  Paragraph 3 says how it ends or what it means to the speaker, then hands the turn back with a question',
     '  (Have you ever tried ...? / What about you — do you ...?).',
+    '  The section must show mid-level tense, not only present and past: at least one present perfect progressive',
+    '  (has been -ing: something that started before and is still going) and at least one past perfect',
+    '  (had + p.p. or hadn\'t + p.p.: what was already true before the moment being told), each where the story needs it.',
+    '  A participle phrase (Lined with cafes, ... / Aged in sherry casks, it ...) may appear ONCE in the whole section at most:',
+    '  never start more than one paragraph with one, and let every other sentence open with its subject (The street, We, It).',
     '  "lead" = one Korean line telling the learner what this section is: 같은 주제를 오픽 답변 길이로 늘려 말해 봅니다,',
-    '  followed by what got added (시제·관계대명사·분사구문·중급 단어).',
+    '  followed by what got added (현재완료진행·과거완료·관계대명사·분사구문·중급 단어).',
     '  "points" = ' + RM_DAILY_TALK_LEVEL_UP.MIN_POINTS + '-' + RM_DAILY_TALK_LEVEL_UP.MAX_POINTS +
       ' expressions taken from that text: "en" is the expression as it appears in a paragraph (a few words, max ' +
-      RM_DAILY_TALK_LEVEL_UP.POINT_MAX_WORDS + '), "ko" its Korean meaning, "note" the grammar point in Korean',
-    '  (which 계속적 용법 / 수동 분사구문 / 현재완료 have p.p. / that 관계대명사 / 분사구문). Put "" in "note" only when the',
-    '  expression has no grammar to name.',
+      RM_DAILY_TALK_LEVEL_UP.POINT_MAX_WORDS + '),',
+    '  "ko" its Korean meaning, "note" a Korean grammar tip that says what that expression does in the answer',
+    '  (현재완료진행으로 계속 이어지는 일 / 과거완료로 그 전에 이미 있던 일 / which 계속적 용법 / 분사구문 ... — not just the meaning).',
+    '  "en" stays English only: the grammar name such as (현재완료진행) belongs in "note", never inside "en".',
+    '  Fill "note" for every point, and let at least two of them name a grammar point.',
     '  LEVEL UP keeps English in "paragraphs" and "points[].en", and Korean in "lead", "points[].ko" and "points[].note".',
     '  It may not start a new topic, a new person or a new scene, and it may not copy the card\'s three short sentences;',
     '  it says the same thing, longer.',
@@ -1319,7 +1372,12 @@ function buildSmallTalkPrompt_(options) {
     '- The LEVEL UP is this same card said longer, so it keeps today\'s question, the same story and the same speaker:',
     '  ' + RM_DAILY_TALK_LEVEL_UP.PARAGRAPH_COUNT + ' paragraphs, ' + RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES + '-' +
       RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES + ' sentences, ' + RM_DAILY_TALK_LEVEL_UP.MIN_POINTS + '-' +
-      RM_DAILY_TALK_LEVEL_UP.MAX_POINTS + ' expressions. A shorter or longer answer fails the card.'
+      RM_DAILY_TALK_LEVEL_UP.MAX_POINTS + ' expressions. A shorter or longer answer fails the card.',
+    '- The LEVEL UP also has to teach: no more than ' + RM_DAILY_TALK_LEVEL_UP.MAX_PARTICIPLE_PHRASES +
+      ' participle phrase in the whole section, at least one',
+    '  present perfect progressive (has/have been -ing), at least one past perfect (had p.p.), and a Korean grammar',
+    '  note on every point (at least ' + RM_DAILY_TALK_LEVEL_UP.MIN_GRAMMAR_NOTES + ' of them naming a grammar point).',
+    '  A section that misses any of these fails the card.'
   ].filter(function (line, index, all) { return line !== '' || all[index - 1] !== ''; });
 
   return {
@@ -1645,6 +1703,100 @@ function dailyTalkLevelUpEnglishLabel_(paragraphs) {
   var count = 0;
   (paragraphs || []).forEach(function (paragraph) { count += dailyTalkSentenceCount_(paragraph); });
   return 'ENGLISH · ' + (count || RM_DAILY_TALK_LEVEL_UP.MIN_SENTENCES) + ' SENTENCES';
+}
+
+/** Words in a block of text; 0 for an empty one. */
+function dailyTalkWordCount_(text) {
+  var body = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim();
+  return body ? body.split(' ').filter(Boolean).length : 0;
+}
+
+/**
+ * The adverbial participle phrases in a block of English — the garnish the
+ * 2026-12-01 rule allows once in a whole LEVEL UP section.
+ *
+ * Two shapes are counted: a sentence that opens with one ("Lined with small
+ * cafes, ...", "Stretching across the square, ...", "Having lived here for
+ * years, ...") and a clause after a comma inside a sentence ("..., making it
+ * easy to walk home."). A phrase has to be clause-shaped — at most 14 words up
+ * to its comma — and the head word has to be a real participle, so a -ing noun
+ * or a -ly adverb that happens to end the same way is not counted. Relative
+ * clauses (which / that / who) and coordinated clauses (and / but / so) are not
+ * participles either. Returns what it found, so a failure can show the model
+ * exactly which phrases broke the rule.
+ */
+function dailyTalkLevelUpParticiplePhrases_(text) {
+  var body = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim();
+  if (!body) return [];
+  var found = [];
+  // An -ing / -ed word, or one of the participles that end some other way
+  // (held, built, made ...). A bare -en ending is not enough: "When ..." and
+  // "Then ..." end the same way and open plenty of ordinary sentences.
+  var openerHead = '(?:Having|Being|Not|Never)\\s+[A-Za-z]+(?:ing|ed|en)|[A-Z][a-z]*(?:ing|ed)|' + RM_DAILY_TALK_IRREGULAR_PARTICIPLES;
+  var opener = new RegExp('(?:^|[.!?]\\s+)(' + openerHead + ')([^.!?,;]*?),', 'gi');
+  var match;
+  while ((match = opener.exec(body))) {
+    var head = match[1];
+    var tail = match[2] || '';
+    if (RM_DAILY_TALK_NON_PARTICIPLE_WORDS[head.toLowerCase()]) continue;
+    if (dailyTalkWordCount_(head + tail) > 14) continue;
+    found.push((head + tail + ',').trim());
+  }
+  var clauseHead = '[a-z]+(?:ing|ed)|' + RM_DAILY_TALK_IRREGULAR_PARTICIPLES;
+  var trailing = new RegExp(',\\s+(?!and\\b|but\\b|so\\b|or\\b|yet\\b|which\\b|that\\b|who\\b|whom\\b|whose\\b|where\\b|when\\b|while\\b|if\\b|because\\b|though\\b|although\\b|including\\b|according\\b|regarding\\b|considering\\b|despite\\b|unlike\\b|instead\\b)(' + clauseHead + ')\\b([^.!?,;]*)', 'g');
+  while ((match = trailing.exec(body))) {
+    var word = match[1];
+    var rest = match[2] || '';
+    if (RM_DAILY_TALK_NON_PARTICIPLE_WORDS[word]) continue;
+    if (!rest.trim()) continue;
+    found.push((word + rest).trim());
+  }
+  return found;
+}
+
+/**
+ * How many participle phrases the three paragraphs hold together.
+ */
+function dailyTalkLevelUpParticipleCount_(paragraphs) {
+  return (paragraphs || []).reduce(function (total, paragraph) {
+    return total + dailyTalkLevelUpParticiplePhrases_(paragraph).length;
+  }, 0);
+}
+
+/**
+ * Which mid-level tenses the answer actually uses (2026-12-01 rule):
+ * present perfect progressive (has been -ing / I've been -ing) for something
+ * that started earlier and is still going, and past perfect (had + p.p. /
+ * hadn't + p.p. / I'd + p.p.) for what was already true before the moment
+ * being told.
+ */
+function dailyTalkLevelUpTenses_(paragraphs) {
+  var text = (paragraphs || []).join(' ');
+  var participle = '(?:\\w+(?:ed|en)|' + RM_DAILY_TALK_IRREGULAR_PARTICIPLES + ')';
+  // An adverb may sit between had and its participle (had already grabbed,
+  // I'd never seen) — only a known adverb, so "had the baked potato" stays a
+  // plain verb phrase.
+  var adverb = '(?:(?:not|never|already|just|ever|still|also|only|always|once|even|almost|actually|probably|certainly|recently|suddenly|barely|hardly|simply|truly|nearly|finally|originally|previously|really|mostly|mainly|both|all)\\s+){0,2}';
+  var pastPerfect = new RegExp('(?:\\bhad(?:n[\'’]t)?\\b|[\'’]d)\\s+' + adverb + participle + '\\b', 'i');
+  return {
+    presentPerfectProgressive: /(?:\b(?:has|have)\b|['’](?:ve|s))\s+been\s+[a-z]+ing\b/i.test(text),
+    pastPerfect: pastPerfect.test(text)
+  };
+}
+
+/**
+ * A Korean grammar note names the grammar the answer uses (현재완료진행, 과거완료,
+ * which 계속적 용법, 분사구문 ...) instead of only the meaning of the expression —
+ * what makes the LEVEL UP section a study sheet (2026-12-01 rule).
+ */
+var RM_DAILY_TALK_GRAMMAR_NOTE_PATTERN = /현재완료|과거완료|완료진행|관계대명사|관계부사|분사구문|수동태|가정법|동명사|부정사|의문문|도치|비교급|최상급|접속사|전치사|시제|has been|have been|had\s*\+|p\.p\./i;
+
+/** The notes that name a grammar point, among a card's 3-4 expressions. */
+function dailyTalkLevelUpGrammarNotes_(points) {
+  return (points || []).filter(function (point) {
+    var note = String((point && point.note) || '').trim();
+    return !!note && RM_DAILY_TALK_GRAMMAR_NOTE_PATTERN.test(note);
+  });
 }
 
 /** {en, ko} from an object, or an English-only string. */
@@ -2030,6 +2182,23 @@ function validateDailyTalkLevelUp_(value, fail) {
       RM_DAILY_TALK_LEVEL_UP.MAX_SENTENCES + '개여야 합니다: ' + sentences + '개');
   }
 
+  // 2026-12-01 rules, learned from a draft that opened all three paragraphs with
+  // a participle phrase and never used a mid-level tense.
+  if (paragraphs.length === count) {
+    var phrases = dailyTalkLevelUpParticiplePhrases_(paragraphs.join(' '));
+    if (phrases.length > RM_DAILY_TALK_LEVEL_UP.MAX_PARTICIPLE_PHRASES) {
+      fail('levelUp.paragraphs', '분사구문은 한 편에 ' + RM_DAILY_TALK_LEVEL_UP.MAX_PARTICIPLE_PHRASES +
+        '회까지만 씁니다: ' + phrases.length + '회 (' + phrases.join(' / ') + ')');
+    }
+    var tenses = dailyTalkLevelUpTenses_(paragraphs);
+    if (!tenses.presentPerfectProgressive) {
+      fail('levelUp.paragraphs', '현재완료진행(has/have been -ing)이 없습니다.');
+    }
+    if (!tenses.pastPerfect) {
+      fail('levelUp.paragraphs', '과거완료(had p.p.)가 없습니다.');
+    }
+  }
+
   var points = Array.isArray(levelUp.points) ? levelUp.points : [];
   if (points.length < RM_DAILY_TALK_LEVEL_UP.MIN_POINTS || points.length > RM_DAILY_TALK_LEVEL_UP.MAX_POINTS) {
     fail('levelUp.points', '표현은 ' + RM_DAILY_TALK_LEVEL_UP.MIN_POINTS + '~' +
@@ -2059,10 +2228,20 @@ function validateDailyTalkLevelUp_(value, fail) {
     } else if (!RM_HANGUL_PATTERN.test(ko)) {
       fail(at + '.ko', '한글 뜻이 없습니다.');
     }
-    // A grammar point is Korean (which 계속적 용법); an expression without one
-    // leaves it empty on purpose.
-    if (note && !RM_HANGUL_PATTERN.test(note)) fail(at + '.note', '문법 포인트는 한글로 적습니다.');
+    // A grammar point is Korean (현재완료진행, which 계속적 용법); 2026-12-01 made it
+    // required, because the points are the study sheet of the section.
+    if (!note) {
+      fail(at + '.note', '문법 포인트를 적어 주세요.');
+    } else if (!RM_HANGUL_PATTERN.test(note)) {
+      fail(at + '.note', '문법 포인트는 한글로 적습니다.');
+    }
   });
+  var grammarNotes = dailyTalkLevelUpGrammarNotes_(points);
+  if (points.length >= RM_DAILY_TALK_LEVEL_UP.MIN_POINTS &&
+    grammarNotes.length < RM_DAILY_TALK_LEVEL_UP.MIN_GRAMMAR_NOTES) {
+    fail('levelUp.points', '문법 포인트(note)는 ' + RM_DAILY_TALK_LEVEL_UP.MIN_GRAMMAR_NOTES +
+      '개 이상 중급 문법을 짚어야 합니다: ' + grammarNotes.length + '개');
+  }
 }
 
 /**

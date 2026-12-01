@@ -179,14 +179,35 @@ const LEVEL_UP_SAMPLE = {
   lead: '같은 주제를 오픽 답변 길이로 늘려 말해 봅니다. 시제를 바꾸고 관계대명사와 시간 절을 넣었어요.',
   paragraphs: [
     'I used to think a cup of coffee was just a cup of coffee, but these days it is the small ritual that gets me out the door on a cold morning. There is a little place near my stop where the owner already knows what I want.',
-    'I have been starting my mornings there for about three years now, which means he has watched me go from a nervous new hire to someone who actually enjoys the walk. On days when the line is too long, I just grab a cup from the convenience store and keep walking.',
+    'I have been starting my mornings there for about three years now, which means he has watched me go from a nervous new hire to someone who actually enjoys the walk. On days when the line was too long, I had already grabbed a cup somewhere else, so I just kept walking.',
     'Honestly, I think what I like is not the coffee itself but the ten quiet minutes it buys me before the day starts. Has anything like that become a habit for you too?'
   ],
   points: [
     { en: 'used to think', ko: '예전에는 ~라고 생각했다', note: 'used to + 동사원형' },
     { en: 'the ritual that gets me out the door', ko: '나를 문 밖으로 나서게 하는 의식', note: 'that 관계대명사' },
     { en: 'I have been starting my mornings there', ko: '그곳에서 아침을 시작해 왔다', note: '현재완료진행 have been -ing' },
-    { en: 'the ten quiet minutes it buys me', ko: '그것이 내게 주는 조용한 10분', note: '' }
+    { en: 'the ten quiet minutes it buys me', ko: '그것이 내게 주는 조용한 10분', note: '관계대명사 that 생략 — the minutes (that) it buys me' }
+  ]
+};
+
+/**
+ * The real 2026-12-02 해운대 빛축제 section (콘텐츠대기열 40행), with the grammar
+ * tags moved out of `en` into `note` — the shape the 2026-12-01 rules produce:
+ * one participle phrase, present perfect progressive, past perfect, and a
+ * grammar tip on every point.
+ */
+const LIGHT_FESTIVAL_LEVEL_UP = {
+  lead: '같은 주제를 오픽 답변 길이로 늘려 말해 봅니다. 시제를 바꾸고 관계대명사와 분사구문을 넣었어요.',
+  paragraphs: [
+    'The Haeundae Light Festival has been lighting up Busan\'s coastline every winter for over a decade, which is why locals look forward to it so much. I hadn\'t expected a winter beach walk to feel that warm until I actually visited the festival along Gunam-ro last year.',
+    'Once you walk toward the beach, a 30-meter light tunnel and a giant boat installation immediately catch your eye. Last weekend, the interactive lights that reacted to people\'s footsteps were already drawing huge crowds, and everyone was taking photos under the glowing arch.',
+    'Lined with small cafes and Haeundae Market right next door, the whole area makes it easy to grab something warm afterward. If you happen to be in Busan before early January, you\'ll be glad you stopped by to soak up the evening atmosphere.'
+  ],
+  points: [
+    { en: 'has been lighting up', ko: '계속 밝혀 오고 있다', note: '현재완료진행 has been -ing — 과거부터 지금까지 계속 이어지는 일' },
+    { en: 'hadn\'t expected', ko: '예상하지 못했다', note: '과거완료 had + p.p. — 그때보다 먼저 품었던 생각' },
+    { en: 'which is why', ko: '그래서 ~한 이유다', note: 'which 계속적 용법 — 앞 문장 전체를 받는 관계대명사' },
+    { en: 'Lined with small cafes', ko: '작은 카페들이 늘어선', note: '분사구문 — 장소 배경을 한 번만 덧붙임' }
   ]
 };
 
@@ -1648,9 +1669,17 @@ describe('Daily Talk prompt — LEVEL UP section', () => {
     assert.includes(prompt.system, 'Each card also carries one LEVEL UP section under Step 5');
     assert.includes(prompt.system, 'three paragraphs, six to eight longer sentences');
     assert.includes(prompt.system, 'the same everyday thing');
-    assert.includes(prompt.system, 'present perfect, past');
+    // 2026-12-01: mid-level tense is required, not optional.
+    assert.includes(prompt.system, 'at least one present perfect progressive');
+    assert.includes(prompt.system, 'at least one past perfect');
     assert.includes(prompt.system, 'relative clause (which / that / who)');
+    // ... and a participle phrase is a garnish used once, not a pattern.
     assert.includes(prompt.system, 'participle phrase');
+    assert.includes(prompt.system, 'at most ONE');
+    assert.includes(prompt.system, 'never two paragraphs opening the same way');
+    // ... and the points double as a grammar sheet.
+    assert.includes(prompt.system, 'as a grammar sheet');
+    assert.includes(prompt.system, 'at least two notes name a grammar point');
     assert.includes(prompt.system, 'it is a longer answer, never a different one');
     assert.includes(prompt.system, 'the 16-word rule above is for Steps 1-5');
     // Still the plain, everyday voice: no essay, no literary image.
@@ -1666,7 +1695,12 @@ describe('Daily Talk prompt — LEVEL UP section', () => {
     assert.includes(prompt.user, 'Paragraph 2 is the reason, the example or the short story');
     assert.includes(prompt.user, 'Paragraph 3 says how it ends or what it means to the speaker');
     assert.includes(prompt.user, '"points" = 3-4 expressions taken from that text');
-    assert.includes(prompt.user, 'which 계속적 용법 / 수동 분사구문 / 현재완료 have p.p.');
+    // The grammar tag belongs in the Korean note, never inside the English expression.
+    assert.includes(prompt.user, '"en" stays English only: the grammar name such as (현재완료진행) belongs in "note"');
+    assert.includes(prompt.user, '"note" a Korean grammar tip that says what that expression does in the answer');
+    assert.includes(prompt.user, 'Fill "note" for every point');
+    assert.includes(prompt.user, 'at least one present perfect progressive');
+    assert.includes(prompt.user, 'may appear ONCE in the whole section at most');
     assert.includes(prompt.user, 'it may not copy the card\'s three short sentences');
   });
 
@@ -1674,6 +1708,9 @@ describe('Daily Talk prompt — LEVEL UP section', () => {
     const small = buildContentPrompt('SMALL_TALK', {});
     assert.includes(small.user, 'The LEVEL UP is this same card said longer');
     assert.includes(small.user, '3 paragraphs, 6-8 sentences, 3-4 expressions');
+    assert.includes(small.user, 'The LEVEL UP also has to teach');
+    assert.includes(small.user, 'no more than 1 participle phrase in the whole section');
+    assert.includes(small.user, 'at least 2 of them naming a grammar point');
 
     const business = buildContentPrompt('BUSINESS', { news: NEWS_CANDIDATES });
     assert.excludes(business.system, 'LEVEL UP');
@@ -1732,9 +1769,94 @@ describe('Daily Talk generator — LEVEL UP normalize', () => {
 });
 
 describe('Daily Talk validation — LEVEL UP section', () => {
-  test('the approved 2026-12-01 section passes on a small-talk card', () => {
-    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'SMALL_TALK' });
+  test('the approved 2026-12-02 해운대 빛축제 section passes on a small-talk card', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: LIGHT_FESTIVAL_LEVEL_UP }), { track: 'SMALL_TALK' });
     assert.deepEqual(validateGeneratedContent(content), { ok: true, errors: [] });
+  });
+
+  test('the 2026-12-01 김장 shape is asked again now: no present perfect progressive, no past perfect', () => {
+    const content = normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: KIMJANG_LEVEL_UP }), { track: 'SMALL_TALK' });
+    const errors = validateGeneratedContent(content).errors;
+    assert.ok(errors.some((error) => error.field === 'levelUp.paragraphs' && error.message.includes('현재완료진행')));
+    assert.ok(errors.some((error) => error.field === 'levelUp.paragraphs' && error.message.includes('과거완료')));
+  });
+
+  test('one participle phrase is allowed, a second is not', () => {
+    assert.equal(dailyTalkLevelUpParticipleCount_(LIGHT_FESTIVAL_LEVEL_UP.paragraphs), 1);
+
+    // The rejected draft the learner read: three paragraphs, all opening the same way.
+    const tooMany = Object.assign({}, LIGHT_FESTIVAL_LEVEL_UP, {
+      paragraphs: [
+        'Held along Gunam-ro through early January, the festival turns the quiet coastline into an open-air gallery. Stretching across the square, a 30-meter light tunnel catches your eye.',
+        'When I walked through it last weekend, the interactive lights were already drawing huge crowds.',
+        LIGHT_FESTIVAL_LEVEL_UP.paragraphs[2]
+      ]
+    });
+    const errors = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: tooMany }), { track: 'SMALL_TALK' })).errors;
+    assert.ok(errors.some((error) => error.field === 'levelUp.paragraphs' && error.message.includes('분사구문')));
+  });
+
+  test('a participle after a comma is counted too', () => {
+    assert.equal(dailyTalkLevelUpParticipleCount_(['Lined with cafes, the street is busy, making it easy to stay.']), 2);
+    // A -ing noun, an adverb and a relative clause are not participles.
+    assert.equal(dailyTalkLevelUpParticipleCount_(['Nothing beats it, and indeed the walk is nice, which is why I go.']), 0);
+  });
+
+  test('the answer must carry a present perfect progressive and a past perfect', () => {
+    const tenses = dailyTalkLevelUpTenses_(LIGHT_FESTIVAL_LEVEL_UP.paragraphs);
+    assert.equal(tenses.presentPerfectProgressive, true);
+    assert.equal(tenses.pastPerfect, true);
+    // Contractions count too.
+    assert.equal(dailyTalkLevelUpTenses_(['I\'ve been going there for years. I\'d never seen it so busy.']).presentPerfectProgressive, true);
+    assert.equal(dailyTalkLevelUpTenses_(['I\'ve been going there for years. I\'d never seen it so busy.']).pastPerfect, true);
+    assert.equal(dailyTalkLevelUpTenses_(['I have tried it once. I used to go a lot.']).presentPerfectProgressive, false);
+    assert.equal(dailyTalkLevelUpTenses_(['I have tried it once. I used to go a lot.']).pastPerfect, false);
+  });
+
+  test('a card with only present and past tense is asked again', () => {
+    const flat = Object.assign({}, LIGHT_FESTIVAL_LEVEL_UP, {
+      paragraphs: [
+        'The light festival is big and the beach is cold. I went there last year.',
+        'A light tunnel catches your eye and everyone takes photos under it.',
+        'The area is easy to walk around. Will you go this winter?'
+      ]
+    });
+    const errors = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: flat }), { track: 'SMALL_TALK' })).errors;
+    assert.ok(errors.some((error) => error.field === 'levelUp.paragraphs' && error.message.includes('현재완료진행')));
+    assert.ok(errors.some((error) => error.field === 'levelUp.paragraphs' && error.message.includes('과거완료')));
+  });
+
+  test('every expression carries a Korean grammar note', () => {
+    const emptyNote = Object.assign({}, LIGHT_FESTIVAL_LEVEL_UP, {
+      points: LIGHT_FESTIVAL_LEVEL_UP.points.map((point, index) => (index === 3 ? Object.assign({}, point, { note: '' }) : point))
+    });
+    const errors = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: emptyNote }), { track: 'SMALL_TALK' })).errors;
+    assert.ok(errors.some((error) => error.field === 'levelUp.points[3].note'));
+  });
+
+  test('at least two notes name a grammar point, not only a meaning', () => {
+    const meaningsOnly = Object.assign({}, LIGHT_FESTIVAL_LEVEL_UP, {
+      points: [
+        { en: 'has been lighting up', ko: '계속 밝혀 오고 있다', note: '과거부터 지금까지 이어지는 행사' },
+        { en: 'hadn\'t expected', ko: '예상하지 못했다', note: '방문 전 예상과 실제 경험의 차이' },
+        { en: 'which is why', ko: '그래서 ~한 이유다', note: '앞 문장 전체를 받는 연결 장치' },
+        { en: 'Lined with small cafes', ko: '작은 카페들이 늘어선', note: '장소 배경을 한 번만 덧붙임' }
+      ]
+    });
+    const errors = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: meaningsOnly }), { track: 'SMALL_TALK' })).errors;
+    assert.ok(errors.some((error) => error.field === 'levelUp.points' && error.message.includes('문법 포인트')));
+
+    // Two grammar notes are enough for the other two to explain a meaning.
+    const twoOfFour = Object.assign({}, meaningsOnly, {
+      points: [
+        Object.assign({}, meaningsOnly.points[0], { note: '현재완료진행 — 계속 이어지는 일' }),
+        Object.assign({}, meaningsOnly.points[1], { note: '과거완료 — 그 전에 이미 있던 일' }),
+        meaningsOnly.points[2],
+        meaningsOnly.points[3]
+      ]
+    });
+    const ok = validateGeneratedContent(normalizeGeneratedContent(Object.assign({}, SAMPLE, { levelUp: twoOfFour }), { track: 'SMALL_TALK' }));
+    assert.deepEqual(ok, { ok: true, errors: [] });
   });
 
   test('a small-talk card without the section is not storable', () => {
@@ -1811,7 +1933,7 @@ describe('Daily Talk validation — LEVEL UP section', () => {
     assert.ok(repeated.errors.some((error) => error.field === 'levelUp.points[1].en'));
   });
 
-  test('a grammar note stays Korean, and an expression may have none', () => {
+  test('a grammar note stays Korean, and an English one is refused', () => {
     const englishNote = Object.assign({}, KIMJANG_LEVEL_UP, {
       points: [
         { en: 'work wonders', ko: '환상적으로 어울리다', note: 'participle' },

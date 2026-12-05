@@ -867,10 +867,175 @@
   color: rgba(255, 255, 255, 0.82);
 }
 
+/* --- footer navigation: past articles + class information ---------------- */
+#rmdt-root .rmdt-card.is-archive,
+#rmdt-root .rmdt-card.is-class {
+  padding: 20px 16px 18px;
+  margin-bottom: 18px;
+}
+
+#rmdt-root .rmdt-nav-head { margin-bottom: 10px; }
+#rmdt-root .rmdt-nav-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-nav-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--rmdt-muted);
+}
+#rmdt-root .rmdt-archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #efeade;
+}
+#rmdt-root .rmdt-archive-item { border-bottom: 1px solid #efeade; }
+#rmdt-root .rmdt-archive-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 2px;
+  color: inherit !important;
+  text-decoration: none !important;
+}
+#rmdt-root .rmdt-archive-date {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  padding-top: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #97a099;
+}
+#rmdt-root .rmdt-archive-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#rmdt-root .rmdt-archive-track {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7d8d84;
+}
+#rmdt-root .rmdt-archive-title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-archive-arrow {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: #bdb6a6;
+}
+#rmdt-root .rmdt-archive-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 13px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rmdt-green) !important;
+  text-decoration: none !important;
+}
+#rmdt-root .rmdt-archive-all-label { font-size: inherit; font-weight: 700; color: inherit; }
+#rmdt-root .rmdt-archive-all-arrow { font-size: 12px; color: inherit; }
+
+#rmdt-root .rmdt-card.is-class {
+  border-color: #0d3229;
+  background: linear-gradient(160deg, #124237 0%, #0c2f27 100%);
+  box-shadow: 0 10px 24px rgba(12, 47, 39, 0.18);
+}
+#rmdt-root .rmdt-class-kicker {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.58);
+}
+#rmdt-root .rmdt-class-title {
+  margin: 9px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+#rmdt-root .rmdt-class-copy {
+  margin: 9px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.82);
+}
+#rmdt-root .rmdt-class-points {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 13px 0 0;
+  padding: 0;
+}
+#rmdt-root .rmdt-class-point {
+  position: relative;
+  padding-left: 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+#rmdt-root .rmdt-class-point::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #9ed2b7;
+}
+#rmdt-root .rmdt-class-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--rmdt-green) !important;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-decoration: none !important;
+}
+#rmdt-root .rmdt-class-btn:active { transform: translateY(1px); }
+#rmdt-root .rmdt-class-btn-label { font-size: inherit; font-weight: 800; color: inherit; }
+#rmdt-root .rmdt-class-btn-arrow { font-size: 14px; color: inherit; }
+#rmdt-root .rmdt-class-note {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.62);
+  text-align: center;
+}
+
 /* --- closing CTA --------------------------------------------------------- */
+/* Sits under the class card: the reader already gets the daily card, so this
+   one is the quieter of the two offers. */
 #rmdt-root .rmdt-cta {
-  margin: 26px 0 0;
-  padding: 22px 18px 20px;
+  margin: 20px 0 0;
+  padding: 18px 16px 16px;
   border: 1px solid #ece6d8;
   border-radius: 18px;
   background: linear-gradient(158deg, #fbf9f3 0%, #f3efe3 100%);
@@ -908,9 +1073,9 @@
   justify-content: center;
   gap: 7px;
   width: 100%;
-  max-width: 360px;
-  margin: 17px auto 0;
-  padding: 14px 18px;
+  max-width: 280px;
+  margin: 14px auto 0;
+  padding: 12px 16px;
   border-radius: 14px;
   background: var(--rmdt-green);
   color: #ffffff !important;
@@ -920,13 +1085,10 @@
   letter-spacing: -0.01em;
   text-align: center;
   text-decoration: none !important;
-  box-shadow: 0 7px 18px rgba(16, 69, 58, 0.2);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: none;
+  transition: transform 0.12s ease;
 }
-#rmdt-root .rmdt-cta-btn:active {
-  transform: translateY(1px);
-  box-shadow: 0 4px 12px rgba(16, 69, 58, 0.18);
-}
+#rmdt-root .rmdt-cta-btn:active { transform: translateY(1px); }
 #rmdt-root .rmdt-cta-btn-label {
   font-size: inherit;
   font-weight: 700;
@@ -985,14 +1147,19 @@
   #rmdt-root .rmdt-kw-title { font-size: 18px; }
   #rmdt-root .rmdt-drill-en { font-size: 15.5px; }
   #rmdt-root .rmdt-kw-index-text { max-width: 180px; }
-  /* closing CTA: keep the primary button easy to hit with a thumb */
-  #rmdt-root .rmdt-cta { padding: 20px 15px 18px; border-radius: 16px; }
-  #rmdt-root .rmdt-cta-title { font-size: 18.5px; }
-  #rmdt-root .rmdt-cta-copy { font-size: 13px; }
+  #rmdt-root .rmdt-card.is-archive,
+  #rmdt-root .rmdt-card.is-class { border-radius: 16px; padding: 18px 14px 16px; }
+  #rmdt-root .rmdt-archive-title { font-size: 14px; }
+  #rmdt-root .rmdt-class-title { font-size: 18px; }
+  #rmdt-root .rmdt-class-btn { min-height: 48px; font-size: 14.5px; }
+  /* closing CTA: the quieter of the two closing offers */
+  #rmdt-root .rmdt-cta { padding: 18px 15px 16px; border-radius: 16px; }
+  #rmdt-root .rmdt-cta-title { font-size: 17.5px; }
+  #rmdt-root .rmdt-cta-copy { font-size: 12.5px; }
   #rmdt-root .rmdt-cta-btn {
-    padding: 15px 16px;
-    font-size: 15px;
-    min-height: 48px;
+    padding: 12px 16px;
+    font-size: 14px;
+    min-height: 44px;
   }
   #rmdt-root .rmdt-cta-sub { font-size: 12px; }
   /* the price-calculator launcher must not sit on the last lines */

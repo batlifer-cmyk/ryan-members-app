@@ -22,8 +22,11 @@
  *
  * Also hidden here: the contentId / slug lines the template prints under the
  * title. Added to the article: bottom padding so the floating price calculator
- * never covers the last lines, and one closing CTA card (Ryan Daily Talk free
- * sign-up / track change) sitting under the last step card.
+ * never covers the last lines, and three cards under the last step card, in
+ * this order: the past Daily Talk articles (read from the site's magazine
+ * sitemap), the academy's 1:1 class page, and the free sign-up / track change
+ * card. The reader arriving from the morning Kakao link already receives the
+ * card, so the class offer leads and the sign-up card stays the smaller one.
  */
 (function () {
   'use strict';
@@ -61,6 +64,16 @@
   var CTA_LINKS = {
     signup: 'https://www.ryanmembers.com/?dailytalk=1',
     kakao: 'https://pf.kakao.com/_xkFxexfX/friend'
+  };
+  // The footer navigation under the lesson: past Daily Talk articles and the
+  // academy's class-information page. Both are pages that already exist; the
+  // archive list is read from the site's own sitemap so it never needs editing.
+  var NAV = {
+    sitemap: '/sitemap.xml',
+    listUrl: 'https://www.ryanmembers.com/rm-magazine',
+    articleBase: 'https://www.ryanmembers.com/rm-magazine/',
+    classUrl: 'https://www.ryanmembers.com',
+    limit: 3
   };
   var STAGE_LABELS = {
     'Answer': '한 문장으로 먼저 답하기',
@@ -932,6 +945,190 @@
     return box;
   }
 
+  // --- footer navigation (past articles · class information) ---------------
+
+  /**
+   * A magazine slug carries the track, the send date and the English topic:
+   * "small-talk-2026-12-04-catching-feelings-fast". Anything else (a test item,
+   * an older hand-named slug) is not offered as a past article.
+   */
+  var SLUG_PARTS = /^(small-talk|business-talk)-(\d{4})-(\d{2})-(\d{2})-([a-z0-9-]+)$/i;
+
+  function parseArchiveSlug(slug) {
+    var match = SLUG_PARTS.exec(String(slug || ''));
+    if (!match) return null;
+    if (/test|sample|draft|temp/i.test(match[5])) return null;
+    var track = match[1].toLowerCase();
+    return {
+      slug: String(slug),
+      track: track,
+      trackLabel: track === 'business-talk' ? 'Business' : 'Small Talk',
+      date: match[2] + '-' + match[3] + '-' + match[4],
+      month: Number(match[3]),
+      day: Number(match[4]),
+      topic: humanTitle(match[5])
+    };
+  }
+
+  /** "catching-feelings-fast" -> "Catching Feelings Fast". */
+  function humanTitle(tail) {
+    return String(tail || '').split('-').filter(Boolean).map(function (word) {
+      if (/^(vs|and|or|of|the|a|an|to|in|on|at|for|by)$/i.test(word)) return word.toLowerCase();
+      if (/^(ai|eu|us|uk|it)$/i.test(word)) return word.toUpperCase();
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    }).join(' ').replace(/^./, function (first) { return first.toUpperCase(); });
+  }
+
+  function twoDigits(value) { return (value < 10 ? '0' : '') + value; }
+
+  /** Every <loc> in a Wix sitemap or sitemap index. */
+  function parseSitemapLocs(xml) {
+    var out = [];
+    var pattern = /<loc>\s*([^<\s]+)\s*<\/loc>/g;
+    var match = pattern.exec(String(xml || ''));
+    while (match) {
+      out.push(match[1]);
+      match = pattern.exec(String(xml || ''));
+    }
+    return out;
+  }
+
+  function fetchText(url) {
+    return fetch(url, { credentials: 'same-origin' }).then(function (response) {
+      return response && response.ok ? response.text() : '';
+    }).catch(function () { return ''; });
+  }
+
+  // One request for the page: the index is ~1 KB and the magazine sitemap is
+  // under 2 KB, so the list stays current without a CMS call or a build step.
+  var archivePromise = null;
+
+  function loadArchive() {
+    if (archivePromise) return archivePromise;
+    if (typeof fetch !== 'function') { archivePromise = Promise.resolve([]); return archivePromise; }
+    archivePromise = fetchText(NAV.sitemap).then(function (indexXml) {
+      var magazineSitemap = parseSitemapLocs(indexXml).filter(function (url) {
+        return /rm-magazine/i.test(url) && /sitemap\.xml/i.test(url);
+      })[0];
+      return magazineSitemap ? fetchText(magazineSitemap) : '';
+    }).then(function (xml) {
+      return parseSitemapLocs(xml).map(function (url) {
+        if (!/\/rm-magazine\//i.test(url)) return null;
+        var slug = String(url).split(/[?#]/)[0].split('/').filter(Boolean).pop();
+        return parseArchiveSlug(slug);
+      }).filter(Boolean);
+    }).catch(function () { return []; });
+    return archivePromise;
+  }
+
+  function sortByDateDesc(left, right) {
+    if (left.date === right.date) return 0;
+    return left.date < right.date ? 1 : -1;
+  }
+
+  /**
+   * The reader came from today's card, so the list keeps the same track first
+   * (a small-talk reader gets small talk), never offers the article being read,
+   * and never jumps forward to a newer post.
+   */
+  function pickPrevious(items, currentSlug, track, limit) {
+    var current = parseArchiveSlug(currentSlug);
+    var wanted = (current && current.track) || String(track || '').toLowerCase().replace(/\s+/g, '-');
+    var same = [];
+    var other = [];
+    (items || []).forEach(function (item) {
+      if (!item || (currentSlug && item.slug === currentSlug)) return;
+      if (current && item.date > current.date) return;
+      if (wanted && item.track === wanted) same.push(item); else other.push(item);
+    });
+    same.sort(sortByDateDesc);
+    other.sort(sortByDateDesc);
+    return same.concat(other).slice(0, limit || NAV.limit);
+  }
+
+  function currentSlug() {
+    var parts = String((window.location && window.location.pathname) || '').split('/').filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : '';
+  }
+
+  /** The article being read: "[Small Talk] 금사빠의 연애" -> small-talk. */
+  function currentTrack() {
+    var track = trackFromTitle();
+    return track ? track.toLowerCase().replace(/\s+/g, '-') : '';
+  }
+
+  /** "지난 데일리톡 더 보기" — the last few articles, then the whole archive. */
+  function renderArchiveCard() {
+    var card = make('section', 'rmdt-card is-archive');
+    card.setAttribute('data-nav', 'archive');
+    var head = make('div', 'rmdt-nav-head');
+    head.appendChild(make('h3', 'rmdt-nav-name', '지난 데일리톡 더 보기'));
+    head.appendChild(make('span', 'rmdt-nav-sub', '오늘 레슨과 이어지는 지난 글을 한 번 더 풀어볼 수 있어요.'));
+    card.appendChild(head);
+
+    var list = make('ul', 'rmdt-archive-list');
+    list.hidden = true;
+    card.appendChild(list);
+
+    var all = make('a', 'rmdt-archive-all');
+    all.setAttribute('href', NAV.listUrl);
+    all.appendChild(make('span', 'rmdt-archive-all-label', '전체 데일리톡 보기'));
+    all.appendChild(make('span', 'rmdt-archive-all-arrow', '→'));
+    card.appendChild(all);
+
+    loadArchive().then(function (items) {
+      var picked = pickPrevious(items, currentSlug(), currentTrack(), NAV.limit);
+      if (!picked.length) return;
+      picked.forEach(function (item) {
+        var row = make('li', 'rmdt-archive-item');
+        var link = make('a', 'rmdt-archive-link');
+        link.setAttribute('href', NAV.articleBase + item.slug);
+        link.appendChild(make('span', 'rmdt-archive-date', item.month + '.' + twoDigits(item.day)));
+        var body = make('span', 'rmdt-archive-body');
+        body.appendChild(make('span', 'rmdt-archive-track', item.trackLabel));
+        body.appendChild(make('span', 'rmdt-archive-title', item.topic));
+        link.appendChild(body);
+        link.appendChild(make('span', 'rmdt-archive-arrow', '→'));
+        row.appendChild(link);
+        list.appendChild(row);
+      });
+      list.hidden = false;
+    });
+
+    return card;
+  }
+
+  /**
+   * "라이언멤버스 1:1 수업" — the reader already gets the free card every
+   * morning, so the closing offer is the paid class, not another sign-up.
+   */
+  function renderClassCard() {
+    var card = make('section', 'rmdt-card is-class');
+    card.setAttribute('data-nav', 'class');
+    card.appendChild(make('span', 'rmdt-class-kicker', 'RYAN MEMBERS · 1:1 영어회화'));
+    card.appendChild(make('h3', 'rmdt-class-title', '데일리톡의 표현을, 수업에서는 내 이야기로'));
+    card.appendChild(make('p', 'rmdt-class-copy', '매일 받는 표현을 눈과 입에 익혔다면, 이제는 내 상황으로 바꿔 말할 차례예요. 1:1 수업에서는 말한 문장을 그 자리에서 바로 잡아 드립니다.'));
+
+    var points = make('ul', 'rmdt-class-points');
+    [
+      '왕초보 기초 회화부터 비즈니스·면접 준비까지',
+      '해운대 마린시티 본원 대면 · 줌 온라인',
+      '상담에서 수준과 목표를 확인한 뒤 담당 강사 배정'
+    ].forEach(function (text) {
+      points.appendChild(make('li', 'rmdt-class-point', text));
+    });
+    card.appendChild(points);
+
+    var button = make('a', 'rmdt-class-btn');
+    button.setAttribute('href', NAV.classUrl);
+    button.appendChild(make('span', 'rmdt-class-btn-label', '라이언멤버스 수업 알아보기'));
+    button.appendChild(make('span', 'rmdt-class-btn-arrow', '→'));
+    card.appendChild(button);
+
+    card.appendChild(make('p', 'rmdt-class-note', '수강료·시간표·위치는 메인페이지에서 확인하실 수 있어요.'));
+    return card;
+  }
+
   // --- article -------------------------------------------------------------
 
   function buildArticle(root) {
@@ -967,6 +1164,10 @@
       if (levelUpCard) article.appendChild(levelUpCard);
     }
 
+    // The reader already receives the daily card, so the past-article list
+    // comes first, then the class offer, then the free sign-up for a friend.
+    article.appendChild(renderArchiveCard());
+    article.appendChild(renderClassCard());
     article.appendChild(renderCta());
 
     var track = trackFromTitle();
@@ -1057,4 +1258,13 @@
 
   var timer = window.setInterval(tick, 350);
   if (document.readyState === 'complete' || document.readyState === 'interactive') tick();
+
+  // The pure helpers behind the footer navigation, so the local tests can
+  // exercise them without a live site (tests/magazine-footer-nav.test.js).
+  window.__rmdtArchive = {
+    parseSlug: parseArchiveSlug,
+    humanTitle: humanTitle,
+    pickPrevious: pickPrevious,
+    parseSitemapLocs: parseSitemapLocs
+  };
 })();

@@ -859,12 +859,34 @@ function buildDailyTalkLegacyBlocks_(value, list) {
 /** Ricos nodes for the whole card, in the order the four steps are taught. */
 function buildDailyTalkCmsRichContent_(item, chunks) {
   return {
-    nodes: buildDailyTalkLessonBlocks_(item, chunks).map(function (block) {
+    nodes: withDailyTalkHeroImageBlocks_(buildDailyTalkLessonBlocks_(item, chunks), item).map(function (block) {
       return block.tag === 'h3' ? cmsHeadingNode_(block.text, 3)
         : block.tag === 'h2' ? cmsHeadingNode_(block.text, 2)
           : cmsParagraphNode_(block.text);
     })
   };
+}
+
+/**
+ * The card's illustration (2026-12-06): the queue's HERO_IMAGE_URL travels as a
+ * paragraph carrying exactly that address, ahead of the topic line.
+ *
+ * The CMS item page renders contentRich as plain rich text, so an image node is
+ * not guaranteed to survive every template; a paragraph always does. The page
+ * script (wix/rm-magazine/rm-daily-talk.js) lifts that line into the hero card
+ * as an <img>, so readers see the picture and never the bare address. A row
+ * without an image produces exactly the blocks it did before.
+ */
+function withDailyTalkHeroImageBlocks_(blocks, item) {
+  var list = blocks || [];
+  var url = String((item && item.heroImageUrl) || '').trim();
+  if (!isDailyTalkHeroImageUrl_(url)) return list;
+  return [{ tag: 'p', text: url, cls: 'dt-hero-image', marker: 'HERO_IMAGE' }].concat(list);
+}
+
+/** Only http(s) addresses that look like a picture; anything else is ignored. */
+function isDailyTalkHeroImageUrl_(value) {
+  return /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:\?\S*)?$/i.test(String(value || '').trim());
 }
 
 /** Lesson rows from a JSON column; a plain string still counts as one English row. */
@@ -962,7 +984,7 @@ function cmsTextNode_(text) {
 
 /** contentHtml mirror of the rich content, for templates that render the HTML field. */
 function buildDailyTalkCmsHtml_(item, chunks) {
-  return buildDailyTalkLessonBlocks_(item, chunks).map(function (block) {
+  return withDailyTalkHeroImageBlocks_(buildDailyTalkLessonBlocks_(item, chunks), item).map(function (block) {
     var cls = block.cls ? ' class="' + escapeDailyTalkHtml_(block.cls) + '"' : '';
     var body = String(block.text).split('\n').map(escapeDailyTalkHtml_).join('<br>');
     return '<' + block.tag + cls + '>' + body + '</' + block.tag + '>';
@@ -1250,6 +1272,8 @@ function readQueueRows_(sheet) {
       modelKo: cell_(row, headerMap, 'MODEL_KO'),
       yourTurnEn: cell_(row, headerMap, 'YOUR_TURN_EN'),
       yourTurnKo: cell_(row, headerMap, 'YOUR_TURN_KO'),
+      // 2026-12-06: one illustration per card, printed at the top of the article.
+      heroImageUrl: String(cell_(row, headerMap, 'HERO_IMAGE_URL') || '').trim(),
       wixContentUrl: String(cell_(row, headerMap, 'WIX_CONTENT_URL') || '').trim(),
       wixPostId: cell_(row, headerMap, 'WIX_POST_ID'),
       wixPublishedAt: cell_(row, headerMap, 'WIX_PUBLISHED_AT'),

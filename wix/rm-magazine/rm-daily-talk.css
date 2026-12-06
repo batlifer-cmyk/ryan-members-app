@@ -66,23 +66,45 @@
   color: var(--rmdt-muted);
 }
 #rmdt-root .rmdt-snack {
-  margin: 14px 0 22px;
+  margin: 14px 0 16px;
   padding: 15px 16px;
   background: var(--rmdt-cream);
   border-radius: 14px;
   border: 1px solid #f0ebdf;
 }
+/* 2026-12-06: the intro is a three-line AAA snapshot, one thought per line,
+   so the CMS line breaks must survive the rebuild. Older single-paragraph
+   intros render exactly as before. */
 #rmdt-root .rmdt-snack-en {
   margin: 0;
-  font-size: 15.5px;
-  line-height: 1.65;
+  font-size: 16px;
+  line-height: 1.6;
+  font-weight: 500;
   color: #23392f;
+  white-space: pre-line;
 }
 #rmdt-root .rmdt-snack-ko {
-  margin: 7px 0 0;
+  margin: 9px 0 0;
   font-size: 13.5px;
   line-height: 1.65;
   color: var(--rmdt-muted);
+  white-space: pre-line;
+}
+#rmdt-root .rmdt-hero-figure {
+  margin: 0 0 22px;
+}
+#rmdt-root .rmdt-hero-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid #f0ebdf;
+  background: var(--rmdt-cream);
+}
+/* On a wide screen the same picture stays an editorial photo, not a wall:
+   the three-line intro and STEP 1 stay close to it. */
+@media (min-width: 750px) {
+  #rmdt-root .rmdt-hero-img { max-width: 560px; margin: 0 auto; }
 }
 
 /* --- step cards ---------------------------------------------------------- */
@@ -1131,6 +1153,10 @@
   #rmdt-root { padding-bottom: 148px; }
   #rmdt-root .rmdt-card { border-radius: 16px; padding: 16px 14px 18px; }
   #rmdt-root .rmdt-title-en { font-size: 24px; }
+  #rmdt-root .rmdt-snack { padding: 14px 14px; }
+  #rmdt-root .rmdt-snack-en { font-size: 15.5px; }
+  #rmdt-root .rmdt-hero-figure { margin: 0 0 18px; }
+  #rmdt-root .rmdt-hero-img { border-radius: 14px; }
   #rmdt-root .rmdt-wo-line { grid-template-columns: 56px 1fr; gap: 7px; }
   #rmdt-root .rmdt-wo-tag { font-size: 10px; }
   /* the word-order chips are the busiest row on a phone */

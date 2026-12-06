@@ -88,7 +88,7 @@ var RM_DAILY_TALK_GEN = Object.freeze({
   PUBLISH_HEADERS: ['WIX_CONTENT_URL', 'WIX_POST_ID', 'WIX_PUBLISHED_AT', 'KAKAO_LINK_SENT_AT'],
   // The Ryan Members lesson columns. These columns are added to an existing
   // 콘텐츠대기열 by ensureQueueHeaderColumns_ and read by the Wix publisher.
-  STEP_HEADERS: ['WORD_ORDER_JSON', 'STRUCTURE_JSON', 'SUBSTITUTIONS_JSON', 'LEVEL_UP_JSON'],
+  STEP_HEADERS: ['WORD_ORDER_JSON', 'STRUCTURE_JSON', 'SUBSTITUTIONS_JSON', 'LEVEL_UP_JSON', 'HERO_IMAGE_URL'],
   TEXT_FIELDS: ['topicEn', 'topicKo', 'snackEn', 'snackKo'],
   // The fields every card has; step 5 adds `aaa` (small talk) or
   // `messageHouse` (business) — see dailyTalkContentFields().

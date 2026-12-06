@@ -1062,3 +1062,46 @@ describe('Daily Talk CMS body — LEVEL UP section', () => {
     assert.equal(row[26], '');
   });
 });
+
+// --- hero illustration (2026-12-06) ----------------------------------------
+
+const HERO_URL = 'https://cdn.jsdelivr.net/gh/batlifer-cmyk/ryan-members-app@abc1234/daily-talk/hero/small-talk-2026-12-07-neukkot.jpg';
+
+function heroItem(url) {
+  return Object.assign({}, ITEM, { heroImageUrl: url });
+}
+
+describe('Daily Talk CMS body — hero illustration', () => {
+  test('a row without HERO_IMAGE_URL renders exactly the blocks it did before', () => {
+    assert.deepEqual(richTexts({ ...ITEM, heroImageUrl: '' }), richTexts(ITEM));
+    assert.deepEqual(richTexts({ ...ITEM, heroImageUrl: undefined }), richTexts(ITEM));
+  });
+
+  test('the address line leads the article and the topic heading follows it', () => {
+    const texts = richTexts(heroItem(HERO_URL));
+    assert.equal(texts[0], HERO_URL, 'the picture address is the first block');
+    assert.equal(texts[1], ITEM.topicEn, 'the topic heading comes next');
+  });
+
+  test('the address line is a plain paragraph so every template keeps it', () => {
+    const node = buildDailyTalkCmsData_(heroItem(HERO_URL)).contentRich.nodes[0];
+    assert.equal(node.type, 'PARAGRAPH');
+    assert.equal(node.nodes[0].type, 'TEXT');
+    assert.equal(node.nodes[0].textData.text, HERO_URL);
+  });
+
+  test('only picture addresses are carried; anything else changes nothing', () => {
+    ['not a url', 'javascript:alert(1)//x.png', 'https://example.com/page', 'https://example.com/a.txt']
+      .forEach((value) => assert.deepEqual(richTexts(heroItem(value)), richTexts(ITEM), value));
+    assert.deepEqual(richTexts(heroItem(undefined)), richTexts(ITEM));
+  });
+
+  test('contentHtml mirrors the address line with the hero class', () => {
+    const html = buildDailyTalkCmsData_(heroItem(HERO_URL)).contentHtml;
+    assert.ok(html.indexOf('<p class="dt-hero-image">' + HERO_URL + '</p>') === 0, 'the hero picture opens the HTML body');
+  });
+
+  test('the queue has a HERO_IMAGE_URL column the publisher reads', () => {
+    assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'HERO_IMAGE_URL');
+  });
+});

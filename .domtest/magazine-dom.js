@@ -284,7 +284,7 @@ function texts(root, selector) {
   });
 
   check('renders five step cards in order with the Korean sub-label', () => {
-    const cards = Array.from(doc.querySelectorAll('.rmdt-card'));
+    const cards = Array.from(doc.querySelectorAll('.rmdt-card[data-step]'));
     const steps = cards.map((card) => card.dataset.step).join(',');
     if (steps !== '1,2,3,4,5') throw new Error('steps: ' + steps);
     const names = cards.map((card) => card.querySelector('.rmdt-name').textContent.trim()).join('|');
@@ -384,7 +384,7 @@ function texts(root, selector) {
   const businessDoc = business.window.document;
 
   check('a business card draws the same five steps, with MESSAGE HOUSE as step 5', () => {
-    const cards = Array.from(businessDoc.querySelectorAll('.rmdt-card'));
+    const cards = Array.from(businessDoc.querySelectorAll('.rmdt-card[data-step]'));
     if (cards.map((card) => card.dataset.step).join(',') !== '1,2,3,4,5') {
       throw new Error('steps: ' + cards.map((c) => c.dataset.step).join(','));
     }
@@ -453,7 +453,7 @@ function texts(root, selector) {
   const newsDoc = newsPage.window.document;
 
   check('a news card draws the briefing first, then five keyword cards', () => {
-    const cards = Array.from(newsDoc.querySelectorAll('.rmdt-card'));
+    const cards = Array.from(newsDoc.querySelectorAll('.rmdt-card[data-step]'));
     const steps = cards.map((card) => card.dataset.step).join(',');
     if (steps !== 'news,keyword,keyword,keyword,keyword,keyword') throw new Error('steps: ' + steps);
     const newsCard = cards[0];
@@ -534,7 +534,7 @@ function texts(root, selector) {
   await wait(600);
   const legacyDoc = legacy.window.document;
   check('an older four-step article still renders its four cards and the CTA', () => {
-    const cards = Array.from(legacyDoc.querySelectorAll('.rmdt-card'));
+    const cards = Array.from(legacyDoc.querySelectorAll('.rmdt-card[data-step]'));
     if (cards.map((card) => card.dataset.step).join(',') !== '1,2,3,4') throw new Error('steps: ' + cards.map((c) => c.dataset.step).join(','));
     const names = cards.map((card) => card.querySelector('.rmdt-name').textContent.trim()).join('|');
     if (names !== 'KEY CHUNKS|WORD ORDER|AAA|MODEL & YOUR TURN') throw new Error('names: ' + names);
@@ -558,6 +558,54 @@ function texts(root, selector) {
     if (plainDom.window.getComputedStyle(viewer).display === 'none') throw new Error('viewer was hidden');
   });
   plainDom.window.close();
+
+  // --- 2026-12-06: three-line intro + hero illustration ---------------------
+  const THREE_LINE_ITEM = Object.assign({}, FIVE_STEP_ITEM, {
+    contentId: 'SMALL_TALK-20261207-neukkot',
+    sendDate: '2026-12-07',
+    topicEn: 'Neukkot · Good Vibe Cafe',
+    snackEn: '"Neukkot" is short for "neukkim jotda" — "the feeling is good."\nKoreans use it for places, clothes and photos that simply feel nice.\nWhat is your favorite cafe in your neighborhood?',
+    snackKo: '느좋은 "느낌 좋다"를 줄인 말이에요.\n카페, 옷, 사진처럼 그냥 기분이 좋은 것에 써요.\n우리 동네에서 제일 좋아하는 카페는 어디예요?',
+    heroImageUrl: 'https://cdn.jsdelivr.net/gh/batlifer-cmyk/ryan-members-app@abc1234/daily-talk/hero/small-talk-2026-12-07-neukkot.jpg'
+  });
+  const threeLine = renderPage(THREE_LINE_ITEM, '[Small Talk] 느좋 · 분위기 좋은 카페');
+  await wait(600);
+  const tlDoc = threeLine.window.document;
+
+  check('the illustration becomes a hero picture, not a line of text', () => {
+    const image = tlDoc.querySelector('.rmdt-hero-img');
+    if (!image) throw new Error('no hero image');
+    if (image.getAttribute('src') !== THREE_LINE_ITEM.heroImageUrl) throw new Error('src: ' + image.getAttribute('src'));
+    if (!/Neukkot/.test(image.getAttribute('alt') || '')) throw new Error('alt: ' + image.getAttribute('alt'));
+    const articleText = tlDoc.getElementById('rmdt-root').textContent;
+    if (articleText.indexOf('cdn.jsdelivr.net') !== -1) throw new Error('the address is printed as text');
+  });
+
+  check('the hero picture sits under the three-line intro, before STEP 1', () => {
+    const hero = tlDoc.querySelector('.rmdt-hero');
+    const order = Array.from(hero.children).map((el) => el.className);
+    if (order.join('|') !== 'rmdt-kicker|rmdt-title-en|rmdt-snack|rmdt-hero-figure') throw new Error('hero order: ' + order.join('|'));
+    if (hero.nextElementSibling !== tlDoc.querySelector('.rmdt-card[data-step="1"]')) throw new Error('hero is not followed by STEP 1');
+  });
+
+  check('the three-line intro keeps one thought per line in both languages', () => {
+    const en = tlDoc.querySelector('.rmdt-snack-en').textContent.trim();
+    const ko = tlDoc.querySelector('.rmdt-snack-ko').textContent.trim();
+    if (en.split('\n').length !== 3) throw new Error('en lines: ' + en.split('\n').length);
+    if (ko.split('\n').length !== 3) throw new Error('ko lines: ' + ko.split('\n').length);
+    if (en.split('\n')[2] !== 'What is your favorite cafe in your neighborhood?') throw new Error('en line 3: ' + en.split('\n')[2]);
+  });
+  threeLine.window.close();
+
+  // --- a card without an illustration keeps the old hero ---------------------
+  const noHero = renderPage(FIVE_STEP_ITEM, '[Small Talk] 따뜻한 커피 아침');
+  await wait(600);
+  check('a card without an illustration draws no picture and no empty figure', () => {
+    const d = noHero.window.document;
+    if (d.querySelector('.rmdt-hero-img')) throw new Error('unexpected hero image');
+    if (d.querySelector('.rmdt-hero-figure')) throw new Error('unexpected empty figure');
+  });
+  noHero.window.close();
 
   const failed = results.filter((row) => row[0] === 'FAIL');
   results.forEach((row) => console.log(row[0] + '  ' + row[1]));

@@ -38,6 +38,9 @@
   var HANGUL = /[\uAC00-\uD7A3]/;
   var ID_LINE = /^(SMALL_TALK|BUSINESS)-\d{8}-[a-z0-9-]+$/i;
   var SLUG_LINE = /^(small-talk|business-talk)-\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/i;
+  // The card's illustration (2026-12-06) travels as its own address line at the
+  // top of contentRich; it becomes the hero picture, never a line of text.
+  var IMAGE_LINE = /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:\?\S*)?$/i;
 
   // STEP n: the label printed in the head, and the Korean line under it.
   var STEP_INFO = {
@@ -126,6 +129,8 @@
   }
 
   function hasHangul(text) { return HANGUL.test(String(text || '')); }
+
+  function isImageLine(text) { return IMAGE_LINE.test(clean(text)); }
 
   /** Every leaf text node of the rich content, in document order. */
   function collectNodes(root) {
@@ -263,9 +268,11 @@
       }
       if (!first.lead) {
         first.lead = node.text;
-        var picked = /문장\s*([①②③④])/.exec(node.text);
+        // The lead names the picked sentence as "문장 ①" (the step-5 line written
+        // since 2026-11-20) or "① 문장" (the 2026-12-06 card), so read both.
+        var picked = /문장\s*([①②③④])|([①②③④])\s*문장/.exec(node.text);
         // 1-based: the mark the lead names (① -> 1).
-        if (picked) first.pick = MARKS.indexOf(picked[1]) + 1;
+        if (picked) first.pick = MARKS.indexOf(picked[1] || picked[2]) + 1;
       }
     });
     return first;
@@ -274,11 +281,14 @@
   // --- section parsers (four steps, published before 2026-11-20) ----------
 
   function parseHero(nodes) {
-    var hero = { titleEn: '', titleKo: '', snackEn: '', snackKo: '' };
+    var hero = { titleEn: '', titleKo: '', snackEn: '', snackKo: '', image: '' };
     var koSeen = 0;
     nodes.forEach(function (node) {
       if (node.tag === 'h2' && !hero.titleEn) { hero.titleEn = node.text; return; }
       if (node.tag !== 'p') return;
+      // The illustration address line comes before the snack; keep it out of
+      // both the Korean and English intro paragraphs.
+      if (!hero.image && isImageLine(node.text)) { hero.image = clean(node.text); return; }
       if (hasHangul(node.text)) {
         koSeen += 1;
         if (koSeen === 1 && !hero.titleKo) hero.titleKo = node.text;
@@ -407,6 +417,17 @@
       if (hero.snackEn) snack.appendChild(make('p', 'rmdt-snack-en', hero.snackEn));
       if (hero.snackKo) snack.appendChild(make('p', 'rmdt-snack-ko', hero.snackKo));
       box.appendChild(snack);
+    }
+    // The illustration closes the hero: the three-line intro is what the reader
+    // came for, so the picture sits under it and leads into STEP 1.
+    if (hero.image) {
+      var figure = make('figure', 'rmdt-hero-figure');
+      var picture = make('img', 'rmdt-hero-img');
+      picture.setAttribute('src', hero.image);
+      picture.setAttribute('alt', hero.titleEn ? hero.titleEn + ' — 오늘의 데일리톡 그림' : '오늘의 데일리톡 그림');
+      picture.setAttribute('decoding', 'async');
+      figure.appendChild(picture);
+      box.appendChild(figure);
     }
     return box;
   }

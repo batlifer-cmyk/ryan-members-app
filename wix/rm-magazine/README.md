@@ -101,3 +101,25 @@ node .scratch/pw/inject.js <url> out.png 390   # 로컬 주입 확인(개발용)
 ```bash
 node .domtest/magazine-dom.js      # 5단계·4단계·STEP 없는 글 3가지 렌더 검사
 ```
+
+## SEO·GEO (2026-12-07)
+
+검색엔진과 AI 검색이 읽는 값은 Velo 없이 **Wix 대시보드의 「SEO 설정 → Ryan Daily Talk 콘텐츠 (Item)」**
+에서 동적 필드 변수로 붙습니다. 서버가 그리는 초기 HTML(`<head>`)에 그대로 실리므로 크롤러가
+자바스크립트를 실행하지 않아도 읽힙니다.
+
+| 위치 | 설정 | 쓰는 값 |
+| --- | --- | --- |
+| 기본 설정 및 SNS 공유 → 메타 설명 | `seoDescription` 변수 | 그 글의 120~155자 요약 |
+| 〃 → og:description | 메타 설명을 그대로 따름 | 〃 |
+| 〃 → og:image | `heroImageUrl` 변수 | 히어로 일러스트(없으면 브랜드 이미지) |
+| 구조화된 데이터 마크업 | `Ryan Daily Talk Article` (Article) | 제목·요약·이미지·발행일·발행자·원문 URL |
+| 〃 | `Ryan Daily Talk FAQ topic` (FAQPage) | "오늘의 데일리톡 표현은 무엇인가요?" → `topicKo` |
+| 〃 | `Ryan Daily Talk FAQ english` (FAQPage) | "오늘의 표현은 영어로 어떻게 말하나요?" → `snackEn` |
+
+`seoDescription`·`heroImageUrl`·`publishedIso`는 컬렉션의 텍스트 입력란으로, `DailyTalkWixPublisher`가
+발행할 때 자동으로 채웁니다(발행일은 날짜 입력란이라 SEO 변수에 나오지 않아 `publishedIso`를 따로 씁니다).
+비즈니스 카드는 스낵 칸이 비어 있어 발행기가 뉴스 카드의 영어 헤드라인과 한국어 요약 3줄로 채웁니다.
+
+주의: Wix CMS 「아이템 가져오기」는 **ID가 같은 항목을 통째로 덮어씁니다**(부분 수정 아님).
+여러 입력란을 고칠 때는 내보낸 CSV 전체에 값을 채워 다시 가져와야 다른 값이 지워지지 않습니다.

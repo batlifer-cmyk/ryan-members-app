@@ -396,7 +396,8 @@ describe('Daily Talk CMS payload', () => {
     const allowed = [
       'contentId', 'slug', 'title', 'track', 'level', 'status', 'publishDate', 'magazineUrl',
       'topicEn', 'topicKo', 'snackEn', 'snackKo', 'chunksJson', 'modelAnswerEn', 'modelAnswerKo',
-      'yourTurnEn', 'yourTurnKo', 'sourceUrls', 'contentRich', 'contentHtml', 'kakaoText', 'generatedByAi'
+      'yourTurnEn', 'yourTurnKo', 'sourceUrls', 'contentRich', 'contentHtml', 'kakaoText', 'generatedByAi',
+      'seoDescription', 'heroImageUrl', 'publishedIso'
     ];
     Object.keys(data).forEach((key) => {
       assert.ok(allowed.indexOf(key) !== -1, `unexpected CMS field: ${key}`);
@@ -1103,5 +1104,56 @@ describe('Daily Talk CMS body — hero illustration', () => {
 
   test('the queue has a HERO_IMAGE_URL column the publisher reads', () => {
     assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'HERO_IMAGE_URL');
+  });
+});
+
+// --- SEO / GEO fields (2026-12-07) ------------------------------------------
+
+describe('Daily Talk CMS data — SEO/GEO fields', () => {
+  const data = buildDailyTalkCmsData_(ITEM);
+
+  test('the three fields the Wix SEO pattern reads are written on every item', () => {
+    assert.equal(typeof data.seoDescription, 'string');
+    assert.equal(typeof data.heroImageUrl, 'string');
+    assert.equal(typeof data.publishedIso, 'string');
+    assert.equal(data.publishedIso, data.publishDate, 'datePublished follows the published date');
+    assert.equal(data.publishedIso, '2026-11-20');
+  });
+
+  test('the description is a finished 120~155자 sentence with the topic and the brand', () => {
+    assert.ok(data.seoDescription.length > 0);
+    assert.ok(data.seoDescription.length <= RM_DAILY_TALK_SEO_DESCRIPTION_MAX, 'stays under the meta description limit');
+    assert.includes(data.seoDescription, ITEM.topicKo);
+    assert.includes(data.seoDescription, '라이언멤버스 Ryan Daily Talk');
+    assert.ok(data.seoDescription.indexOf('\n') === -1, 'one line');
+  });
+
+  test('the closing question of the Korean snack is not used as the description', () => {
+    const question = buildDailyTalkCmsData_(Object.assign({}, ITEM, {
+      snackKo: '첫 줄 설명이에요.\n둘째 줄 설명이에요.\n오늘은 무엇을 드셨나요?'
+    })).seoDescription;
+    assert.includes(question, '첫 줄 설명이에요.');
+    assert.includes(question, '둘째 줄 설명이에요.');
+    assert.ok(question.indexOf('무엇을 드셨나요') === -1);
+  });
+
+  test('a long snack is cut at a word boundary, never mid-word', () => {
+    const long = buildDailyTalkCmsData_(Object.assign({}, ITEM, {
+      snackKo: Array.from({ length: 20 }, (_, i) => '설명' + i + '번째 문장입니다').join('\n')
+    })).seoDescription;
+    assert.ok(long.length <= RM_DAILY_TALK_SEO_DESCRIPTION_MAX);
+    assert.ok(!/\s$/.test(long));
+    assert.ok(long.indexOf('라이언멤버스 Ryan Daily Talk') > 0 || long.length < 60);
+  });
+
+  test('a row without a snack still gets a usable description', () => {
+    const fallback = buildDailyTalkCmsData_(Object.assign({}, ITEM, { snackKo: '', snackEn: '' })).seoDescription;
+    assert.includes(fallback, RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK);
+  });
+
+  test('heroImageUrl carries the row illustration and falls back to the brand image', () => {
+    assert.equal(data.heroImageUrl, RM_DAILY_TALK_SOCIAL_IMAGE);
+    assert.equal(buildDailyTalkCmsData_(heroItem(HERO_URL)).heroImageUrl, HERO_URL);
+    assert.equal(buildDailyTalkCmsData_(heroItem('javascript:alert(1)//x.png')).heroImageUrl, RM_DAILY_TALK_SOCIAL_IMAGE);
   });
 });

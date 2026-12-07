@@ -64,6 +64,9 @@ global.RM_DAILY_TALK_PRACTICE_CUES = sandbox.RM_DAILY_TALK_PRACTICE_CUES;
 global.RM_DAILY_TALK_NEWS = sandbox.RM_DAILY_TALK_NEWS;
 global.RM_DAILY_TALK_ROLES = sandbox.RM_DAILY_TALK_ROLES;
 global.RM_DAILY_TALK_PRACTICE_CUE = sandbox.RM_DAILY_TALK_PRACTICE_CUE;
+global.RM_DAILY_TALK_SEO_DESCRIPTION_MAX = sandbox.RM_DAILY_TALK_SEO_DESCRIPTION_MAX;
+global.RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK = sandbox.RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK;
+global.RM_DAILY_TALK_SOCIAL_IMAGE = sandbox.RM_DAILY_TALK_SOCIAL_IMAGE;
 global.ROOT = ROOT;
 // Tests that need to fake a Google or Wix service install the stub on this
 // sandbox object: functions defined in the .gs files read globals from it.

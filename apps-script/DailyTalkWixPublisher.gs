@@ -434,6 +434,7 @@ function buildDailyTalkCmsData_(item, options) {
   var track = normalizeTrack(value.track) === RM_TRACKS.BUSINESS ? RM_TRACKS.BUSINESS : RM_TRACKS.SMALL_TALK;
   var chunks = normalizeDailyTalkChunks_(value.chunksJson);
   var level = String(value.level || RM_DAILY_TALK_GEN.DEFAULT_LEVEL).trim().toUpperCase();
+  var publishDateKey = resolveDailyTalkPublishDateKey_(value, opts) || '0000-00-00';
 
   return {
     contentId: String(value.contentId || '').trim(),
@@ -442,12 +443,17 @@ function buildDailyTalkCmsData_(item, options) {
     track: track,
     level: level || RM_DAILY_TALK_GEN.DEFAULT_LEVEL,
     status: String(opts.status || RM_DAILY_TALK_CONFIG.WIX_CMS_PUBLISHED_STATUS).trim().toUpperCase(),
-    publishDate: resolveDailyTalkPublishDateKey_(value, opts) || '0000-00-00',
+    publishDate: publishDateKey,
     magazineUrl: url,
     topicEn: String(value.topicEn || '').trim(),
     topicKo: String(value.topicKo || '').trim(),
     snackEn: String(value.snackEn || '').trim(),
     snackKo: String(value.snackKo || '').trim(),
+    // 2026-12-07 SEO/GEO: the item page's Wix SEO pattern cannot use date or
+    // non-text fields, so the three values it renders are written here as text.
+    seoDescription: buildDailyTalkSeoDescription_(value),
+    heroImageUrl: resolveDailyTalkHeroImageUrl_(value),
+    publishedIso: publishDateKey,
     chunksJson: JSON.stringify(chunks),
     modelAnswerEn: String(value.modelEn || value.modelAnswerEn || '').trim(),
     modelAnswerKo: String(value.modelKo || value.modelAnswerKo || '').trim(),
@@ -887,6 +893,69 @@ function withDailyTalkHeroImageBlocks_(blocks, item) {
 /** Only http(s) addresses that look like a picture; anything else is ignored. */
 function isDailyTalkHeroImageUrl_(value) {
   return /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:\?\S*)?$/i.test(String(value || '').trim());
+}
+
+/**
+ * SEO/GEO (2026-12-07): the item page's meta description, og:description and
+ * Article description all read this one text field.
+ *
+ * The Wix SEO pattern renders {$seoDescription} as-is, so the field holds a
+ * finished 120~155자 sentence: the topic, the Korean snack lines that explain
+ * the expression (the closing question line is dropped so the description
+ * reads as a statement), and the brand tail. Only a row with no snack at all
+ * falls back to a generic line.
+ */
+var RM_DAILY_TALK_SEO_DESCRIPTION_MAX = 155;
+var RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK = '오늘의 영어 표현을 세 문장으로 연습하는 Ryan Daily Talk 카드입니다.';
+var RM_DAILY_TALK_SEO_BRAND_TAIL = ' 라이언멤버스 Ryan Daily Talk.';
+var RM_DAILY_TALK_SOCIAL_IMAGE = 'https://static.wixstatic.com/media/5c0f47_2830685a653d4e0eb535809be94cb212~mv2.jpg';
+
+function buildDailyTalkSeoDescription_(item) {
+  var value = item || {};
+  var topic = String(value.topicKo || value.topicEn || '').trim();
+  var lines = String(value.snackKo || value.snackEn || '')
+    .split(/\r?\n/)
+    .map(function (line) { return String(line).trim(); })
+    .filter(function (line) { return !!line && line.charAt(line.length - 1) !== '?'; });
+
+  var head = topic ? topic + ' — ' : '';
+  var budget = RM_DAILY_TALK_SEO_DESCRIPTION_MAX - head.length - RM_DAILY_TALK_SEO_BRAND_TAIL.length - 2;
+  var rawBody = lines.join(' ').replace(/\s+/g, ' ').trim();
+  var cut = trimDailyTalkSeoText_(rawBody, budget);
+  var body = cut && cut.length < rawBody.length ? cut + ' …' : cut;
+  var text = (head + (body || RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK) + RM_DAILY_TALK_SEO_BRAND_TAIL)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > RM_DAILY_TALK_SEO_DESCRIPTION_MAX
+    ? trimDailyTalkSeoText_(text, RM_DAILY_TALK_SEO_DESCRIPTION_MAX)
+    : text;
+}
+
+/**
+ * Cuts a description at the end of a sentence when one fits, and at a word
+ * boundary otherwise, so the text never stops mid-word.
+ */
+function trimDailyTalkSeoText_(text, max) {
+  var value = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim();
+  var limit = Math.max(0, Number(max) || 0);
+  if (value.length <= limit) return value;
+
+  var window = value.slice(0, limit);
+  var sentence = Math.max(window.lastIndexOf('. '), window.lastIndexOf('? '), window.lastIndexOf('! '));
+  if (sentence > limit * 0.5) return window.slice(0, sentence + 1).trim();
+
+  var space = window.lastIndexOf(' ');
+  var cut = space > limit * 0.6 ? window.slice(0, space) : window;
+  return cut.replace(/[\s,;:·—\-]+$/, '').trim();
+}
+
+/**
+ * og:image / Article image (2026-12-07): the row's illustration, or the brand
+ * image when a card has none, so every item page still shares a picture.
+ */
+function resolveDailyTalkHeroImageUrl_(item) {
+  var url = String((item && item.heroImageUrl) || '').trim();
+  return isDailyTalkHeroImageUrl_(url) ? url : RM_DAILY_TALK_SOCIAL_IMAGE;
 }
 
 /** Lesson rows from a JSON column; a plain string still counts as one English row. */

@@ -1157,3 +1157,48 @@ describe('Daily Talk CMS data — SEO/GEO fields', () => {
     assert.equal(buildDailyTalkCmsData_(heroItem('javascript:alert(1)//x.png')).heroImageUrl, RM_DAILY_TALK_SOCIAL_IMAGE);
   });
 });
+
+// --- business snack fallback (2026-12-07) ----------------------------------
+
+const BUSINESS_NEWS_ITEM = {
+  contentId: 'BUSINESS-20261207-ai-hiring-plans',
+  sendDate: '2026-12-07',
+  track: 'BUSINESS',
+  topicEn: 'AI Hiring Plans',
+  topicKo: 'AI 채용 계획',
+  chunksJson: JSON.stringify([{ en: 'AI-using companies', ko: 'AI 활용 기업' }]),
+  structureJson: JSON.stringify({
+    type: 'NEWS_DRILLS',
+    news: {
+      headlineEn: 'AI-Using Companies Expect Fewer Youth and Entry-Level Hires',
+      summaryKo: [
+        'AI를 활용하는 기업의 44%가 AI 확산으로 청년·신입 채용이 줄어들 것으로 전망했습니다.',
+        '많은 기업은 AI로 업무시간 단축 등 생산성 향상 효과를 체감하고 있다고 밝혔습니다.'
+      ],
+      sources: [{ publisher: '연합뉴스', date: '2026-12-06' }]
+    },
+    keywords: [{ en: 'AI-using companies', ko: 'AI 활용 기업', usageKo: '뉴스 속 쓰임', drills: [{ en: 'AI-using companies expect fewer hires.', ko: '신입 채용이 줄어듭니다.' }] }]
+  })
+};
+
+describe('Daily Talk CMS data — business snack fallback', () => {
+  const data = buildDailyTalkCmsData_(BUSINESS_NEWS_ITEM, { now: '2026-12-07' });
+
+  test('the news card stands in for the empty snack columns', () => {
+    assert.equal(data.snackEn, 'AI-Using Companies Expect Fewer Youth and Entry-Level Hires');
+    assert.includes(data.snackKo, 'AI를 활용하는 기업의 44%가');
+    assert.ok(data.snackKo.indexOf('출처') === -1, 'the source line is not a snack line');
+    assert.ok(data.snackKo.indexOf('뜻 ·') === -1, 'keyword meanings are not snack lines');
+  });
+
+  test('the SEO description is built from those lines, not the generic fallback', () => {
+    assert.includes(data.seoDescription, 'AI 채용 계획');
+    assert.includes(data.seoDescription, 'AI를 활용하는 기업의 44%가');
+    assert.ok(data.seoDescription.indexOf(RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK) === -1);
+  });
+
+  test('a card without a news card keeps its empty snack', () => {
+    const plain = buildDailyTalkCmsData_({ contentId: 'SMALL_TALK-20261207-x', track: 'SMALL_TALK', topicKo: '엑스' });
+    assert.equal(plain.snackKo, '');
+  });
+});

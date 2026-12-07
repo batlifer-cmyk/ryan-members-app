@@ -435,7 +435,11 @@ function buildDailyTalkCmsData_(item, options) {
   var chunks = normalizeDailyTalkChunks_(value.chunksJson);
   var level = String(value.level || RM_DAILY_TALK_GEN.DEFAULT_LEVEL).trim().toUpperCase();
   var publishDateKey = resolveDailyTalkPublishDateKey_(value, opts) || '0000-00-00';
-
+  var rich = buildDailyTalkCmsRichContent_(value, chunks);
+  // 2026-12-07: business cards carry their text in the news card and leave the
+  // snack columns empty; the item page's FAQ markup still needs a sentence.
+  var snackEn = String(value.snackEn || '').trim() || resolveDailyTalkSnackFromBlocks_(rich, 'en');
+  var snackKo = String(value.snackKo || '').trim() || resolveDailyTalkSnackFromBlocks_(rich, 'ko');
   return {
     contentId: String(value.contentId || '').trim(),
     slug: slug,
@@ -447,11 +451,11 @@ function buildDailyTalkCmsData_(item, options) {
     magazineUrl: url,
     topicEn: String(value.topicEn || '').trim(),
     topicKo: String(value.topicKo || '').trim(),
-    snackEn: String(value.snackEn || '').trim(),
-    snackKo: String(value.snackKo || '').trim(),
+    snackEn: snackEn,
+    snackKo: snackKo,
     // 2026-12-07 SEO/GEO: the item page's Wix SEO pattern cannot use date or
     // non-text fields, so the three values it renders are written here as text.
-    seoDescription: buildDailyTalkSeoDescription_(value),
+    seoDescription: buildDailyTalkSeoDescription_({ topicKo: value.topicKo, topicEn: value.topicEn, snackKo: snackKo, snackEn: snackEn }),
     heroImageUrl: resolveDailyTalkHeroImageUrl_(value),
     publishedIso: publishDateKey,
     chunksJson: JSON.stringify(chunks),
@@ -460,7 +464,7 @@ function buildDailyTalkCmsData_(item, options) {
     yourTurnEn: String(value.yourTurnEn || '').trim(),
     yourTurnKo: String(value.yourTurnKo || '').trim(),
     sourceUrls: Array.isArray(value.sourceUrls) ? value.sourceUrls : [],
-    contentRich: buildDailyTalkCmsRichContent_(value, chunks),
+    contentRich: rich,
     contentHtml: buildDailyTalkCmsHtml_(value, chunks),
     kakaoText: String(value.kakaoText || '').trim() ||
       buildKakaoMessageText({ topicKo: value.topicKo, topicEn: value.topicEn, wixContentUrl: url }, opts.footerText),
@@ -956,6 +960,46 @@ function trimDailyTalkSeoText_(text, max) {
 function resolveDailyTalkHeroImageUrl_(item) {
   var url = String((item && item.heroImageUrl) || '').trim();
   return isDailyTalkHeroImageUrl_(url) ? url : RM_DAILY_TALK_SOCIAL_IMAGE;
+}
+
+/**
+ * Snack text for a business card that has none (2026-12-07).
+ *
+ * The news card is the business track's opening paragraph, so its headline
+ * (English) and the first Korean news lines stand in for the missing snack.
+ * The card body does not print these columns on the business layout; the item
+ * page's FAQ markup does. A card without a news card keeps its empty snack.
+ */
+function resolveDailyTalkSnackFromBlocks_(rich, lang) {
+  var nodes = (rich && rich.nodes) || [];
+  var texts = nodes.map(function (node) {
+    var inner = (node && node.nodes) || [];
+    return inner.map(function (textNode) {
+      return String((textNode && textNode.textData && textNode.textData.text) || '').trim();
+    }).filter(Boolean).join(' ');
+  }).filter(Boolean);
+
+  var start = -1;
+  texts.forEach(function (text, index) {
+    if (start === -1 && text.toUpperCase() === RM_DAILY_TALK_LESSON.STEPS.news.toUpperCase()) start = index;
+  });
+  if (start === -1) return '';
+
+  var hasHangul = /[\u3131-\u318E\uAC00-\uD7A3]/;
+  var after = texts.slice(start + 1);
+  if (lang === 'en') {
+    var headline = after.filter(function (text) { return !hasHangul.test(text); })[0] || '';
+    return headline;
+  }
+  var lines = [];
+  for (var i = 0; i < after.length && lines.length < 3; i += 1) {
+    var text = after[i];
+    if (/^KEYWORD/i.test(text)) break;
+    if (!hasHangul.test(text)) continue;
+    if (/^(출처|뜻|뉴스 속 쓰임|패턴)/.test(text)) continue;
+    lines.push(text);
+  }
+  return lines.join('\n');
 }
 
 /** Lesson rows from a JSON column; a plain string still counts as one English row. */

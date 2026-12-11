@@ -528,6 +528,36 @@ describe('buildContentPrompt', () => {
     assert.excludes(buildContentPrompt('BUSINESS', {}).system, 'never write Korean sentences Koreans do not speak out loud');
   });
 
+  test('never walks a Korean idiom into English word for word', () => {
+    // The user's 2026-12-11 ask after the 감다살 card: "your sense is alive today"
+    // was 감이 살아 있다 walked into English word by word, with a today nobody said.
+    const prompt = buildContentPrompt('SMALL_TALK', {});
+    assert.includes(prompt.system, 'Meaning first, words second: the Korean is the meaning');
+    assert.includes(prompt.system, '감이 살아 있다 is not "your sense is alive" but "your sense of style is on point"');
+    assert.includes(prompt.system, '눈에 띄다 is not "caught by the eye" but "really stands out"');
+    assert.includes(prompt.system, '마음이 넓다 is not "your mind is wide" but "you\'re big-hearted"');
+    assert.includes(prompt.system, 'Pick the native expression FIRST');
+    assert.includes(prompt.system, 'No English field may hold a Korean word order kept on purpose');
+    assert.includes(prompt.user, 'Meaning first, words second: a Korean idiom, slang word or 속뜻 never goes into English word for word');
+    assert.includes(prompt.user, '"your sense is\n  alive" for 감이 살아 있다 fails the card');
+  });
+
+  test('keeps the time the Korean keeps and rereads every English field', () => {
+    const prompt = buildContentPrompt('SMALL_TALK', {});
+    assert.includes(prompt.system, 'Keep the time the Korean keeps: no today / these days / right now that the Korean does not say');
+    assert.includes(prompt.system, '"your sense of style is on point" never becomes "your sense of style is on point today"');
+    assert.includes(prompt.system, 'Before you return, reread every English field on its own');
+    assert.includes(prompt.system, 'snackEn, words[].en, sentences[].en, aaa.answer/add/ask, levelUp.paragraphs');
+    assert.includes(prompt.user, '- No time adverb the Korean does not say');
+    assert.includes(prompt.user, 'Self-check before returning: reread every English field as English only');
+    // The business card carries the same rule in its own words.
+    const business = buildContentPrompt('BUSINESS', {});
+    assert.includes(business.system, 'Meaning first, words second: the English headline and every drill sentence');
+    assert.includes(business.system, 'No English line carries a time word (today / now)');
+    assert.includes(business.user, 'Every English line reads as English first, not as translated Korean');
+    assert.includes(business.user, 'Before returning, reread the headline and all ten drill sentences');
+  });
+
   test('lists the 영어입담비법서 questions in their volume · unit order', () => {
     assert.equal(RM_DAILY_TALK_SOCIAL_QUESTIONS.length, 14);
     const pool = RM_DAILY_TALK_SOCIAL_QUESTIONS.reduce((all, group) => all.concat(group.questions), []);

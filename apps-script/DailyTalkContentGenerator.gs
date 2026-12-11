@@ -16,6 +16,13 @@
  *    defaults for when a setting row is missing.
  *  - A track that already has a row for the day is not generated again
  *    (idempotent daily runs); pass force:true to override.
+ *  - Meaning first, words second (2026-12-11, after the 감다살 card): the Korean
+ *    is the meaning and the English is how a native speaker says that meaning,
+ *    so a Korean idiom, slang word or 속뜻 never goes into English word for word
+ *    (감이 살아 있다 is "your sense of style is on point", not "your sense is
+ *    alive"). The model picks the native expression first and writes the Korean
+ *    to explain it, adds no time adverb (today) the Korean does not say, and
+ *    rereads every English field before it returns. Both card prompts carry it.
  *  - Pure helpers (prompt, schema, parsing, validation, row layout) have no
  *    Google service calls and are covered by tests/daily-talk-generator.test.js.
  *
@@ -1165,6 +1172,20 @@ function buildSmallTalkPrompt_(options) {
     'When a line would make the reader stop and ask what it means, drop it and say the plain thing instead ("I always end up eating the last piece").',
     'Never translate Korean word for word into English that no native speaker says, and never write Korean sentences Koreans do not speak out loud:',
     '  "Do you know a good jeon place near here?" is natural English; "근처에 맛있는 전집 아세요?" is spoken Korean, "당신은 이 근처에 맛있는 전집을 아세요?" is not.',
+    '',
+    'Meaning first, words second: the Korean is the meaning, and the English is how a native speaker says that meaning at a first meeting.',
+    'So never walk a Korean idiom, a slang word or a 속뜻 into English word for word — in those lines a literal translation lands on nothing:',
+    '  감이 살아 있다 is not "your sense is alive" but "your sense of style is on point"; 눈에 띄다 is not "caught by the eye" but "really stands out";',
+    '  마음이 넓다 is not "your mind is wide" but "you\'re big-hearted"; 손이 크다 is not "your hands are big" but "you\'re generous with food".',
+    'Pick the native expression FIRST — on point, spot-on, have an eye for, stands out, big-hearted, generous — then write the Korean',
+    '"ko" lines so they explain that expression in plain spoken Korean. The English leads and the Korean explains it, never the other way round.',
+    'No English field may hold a Korean word order kept on purpose, a dictionary gloss of a Korean word, or a coined English word made from',
+    'a Korean one. When no native expression carries the meaning, say the plain everyday thing instead of the clever literal one.',
+    'Keep the time the Korean keeps: no today / these days / right now that the Korean does not say. A general remark stays general —',
+    '"your sense of style is on point" never becomes "your sense of style is on point today".',
+    'Before you return, reread every English field on its own — snackEn, words[].en, sentences[].en, aaa.answer/add/ask, levelUp.paragraphs,',
+    'points[].en — and ask of each line: would a native speaker say this at a meetup, with no Korean in mind? Where a line reads like Korean',
+    'in English clothes, replace it with the native expression, then fix that field\'s Korean (and a point\'s "note") so the two still say the same thing.',
     'The humour is gently self-deprecating about the reader\'s own ordinary life (too tired to cook, eating too much on a rainy day, another delivery order);',
     'it is never about the person in front of them, and never a pun that needs explaining.',
     'Never: textbook clichés and empty adjectives (It\'s very nice, I like summer because the weather is good), puns that need explaining,',
@@ -1340,6 +1361,13 @@ function buildSmallTalkPrompt_(options) {
     '  and never a clever image), ② adds one concrete everyday detail from the reader\'s own day.',
     '- No metaphor, no exaggeration, no literary image, no personified object, no word-for-word Korean put into English.',
     '  If a line needs explaining, it is the wrong line: say the plain thing instead.',
+    '- Meaning first, words second: a Korean idiom, slang word or 속뜻 never goes into English word for word. Choose the native expression',
+    '  first (on point / spot-on / have an eye for / stands out / big-hearted) and write the Korean meaning to match it — "your sense is',
+    '  alive" for 감이 살아 있다 fails the card, and so does a coined English word built from a Korean one.',
+    '- No time adverb the Korean does not say: no today / these days / now added out of habit, because it narrows a general remark into one',
+    '  day ("your sense of style is on point", never "on point today").',
+    '- Self-check before returning: reread every English field as English only and rewrite the line that only lands if the reader knows the',
+    '  Korean; then keep snackKo, ko and note true to the English you kept.',
     '- The Korean is spoken Korean too: write what a Korean person says out loud (근처에 맛있는 전집 아세요?), never a written-style',
     '  translation (당신은 ~하나요?), and keep the same warmth in both languages.',
     '- ① answers and ② adds one everyday detail; ③ stays a genuine question, at most lightly warm.',
@@ -1416,6 +1444,11 @@ function buildBusinessNewsPrompt_(options) {
     'Never choose politics, elections, partisan conflict, crime, war, sports or entertainment.',
     'Never add an opinion, a forecast, an investment tip, or a number that is not in the news list.',
     '',
+    'Meaning first, words second: the English headline and every drill sentence is how a native speaker says the story, never the Korean',
+    'summary walked word by word into English. A Korean idiom or slang term in the summary gets the native expression that carries it,',
+    'and the Korean "ko" / "usageKo" lines are then written to explain that English. No English line carries a time word (today / now)',
+    'the story does not need, and no coined English built from a Korean word.',
+    '',
     'Write the Korean for a Korean reader in the academy\'s plain, friendly tone. No markdown, no emoji, no hashtags.',
     'Return JSON only.'
   ].join('\n');
@@ -1447,6 +1480,10 @@ function buildBusinessNewsPrompt_(options) {
     '',
     'Hard rules:',
     '- Korean fields are Hangul (numbers, and company names that came from the news list, may be Latin). English fields are English only.',
+    '- Every English line reads as English first, not as translated Korean: no word-for-word gloss of a Korean idiom or slang term,',
+    '  no coined English made from a Korean word, and no time adverb the story does not need.',
+    '- Before returning, reread the headline and all ten drill sentences on their own as a native reader would, and rewrite the one that',
+    '  only lands if you know the Korean.',
     '- The five keywords are different from each other and are actually used in their own drills.',
     '- "highlight" is a substring of its own "en" sentence, exactly as written there.',
     '- News facts only: no political opinion, no stock tip, no investment advice, no prediction stated as fact.',

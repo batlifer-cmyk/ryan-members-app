@@ -1052,6 +1052,90 @@
   text-align: center;
 }
 
+/* The placement test (/rmtailor-psy) sits under the class card: the reader who
+   is not ready for 1:1 still gets a free step, kept lighter than the dark
+   class card and quieter than the closing sign-up. */
+#rmdt-root .rmdt-card.is-tailor {
+  padding: 20px 16px 18px;
+  margin-bottom: 18px;
+  border-color: #d5e3da;
+  background: linear-gradient(168deg, #f3f8f4 0%, #ffffff 62%);
+}
+#rmdt-root .rmdt-tailor-kicker {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #6d8b7b;
+}
+#rmdt-root .rmdt-tailor-title {
+  margin: 9px 0 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-tailor-copy {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--rmdt-muted);
+}
+#rmdt-root .rmdt-tailor-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 13px 0 0;
+  padding: 0;
+  counter-reset: rmdt-tailor-step;
+}
+#rmdt-root .rmdt-tailor-step {
+  counter-increment: rmdt-tailor-step;
+  padding: 5px 10px 6px;
+  border: 1px solid #d9e6de;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #33584a;
+}
+#rmdt-root .rmdt-tailor-step::before {
+  content: counter(rmdt-tailor-step) '. ';
+  color: #8aa899;
+}
+#rmdt-root .rmdt-tailor-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 15px;
+  padding: 13px 18px;
+  border: 1.5px solid var(--rmdt-green);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--rmdt-green) !important;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-decoration: none !important;
+}
+#rmdt-root .rmdt-tailor-btn:active { transform: translateY(1px); }
+#rmdt-root .rmdt-tailor-btn-label { font-size: inherit; font-weight: 800; color: inherit; }
+#rmdt-root .rmdt-tailor-btn-arrow { font-size: 14px; color: inherit; }
+#rmdt-root .rmdt-tailor-note {
+  margin: 9px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #7d8d84;
+  text-align: center;
+}
+
 /* --- closing CTA --------------------------------------------------------- */
 /* Sits under the class card: the reader already gets the daily card, so this
    one is the quieter of the two offers. */
@@ -1175,9 +1259,12 @@
   #rmdt-root .rmdt-kw-index-text { max-width: 180px; }
   #rmdt-root .rmdt-card.is-archive,
   #rmdt-root .rmdt-card.is-class { border-radius: 16px; padding: 18px 14px 16px; }
+  #rmdt-root .rmdt-card.is-tailor { border-radius: 16px; padding: 18px 14px 16px; }
   #rmdt-root .rmdt-archive-title { font-size: 14px; }
   #rmdt-root .rmdt-class-title { font-size: 18px; }
   #rmdt-root .rmdt-class-btn { min-height: 48px; font-size: 14.5px; }
+  #rmdt-root .rmdt-tailor-title { font-size: 17px; }
+  #rmdt-root .rmdt-tailor-btn { min-height: 48px; font-size: 14.5px; }
   /* closing CTA: the quieter of the two closing offers */
   #rmdt-root .rmdt-cta { padding: 18px 15px 16px; border-radius: 16px; }
   #rmdt-root .rmdt-cta-title { font-size: 17.5px; }

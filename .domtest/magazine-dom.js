@@ -369,6 +369,23 @@ function texts(root, selector) {
     if (links[2] !== 'https://pf.kakao.com/_xkFxexfX/friend') throw new Error('kakao: ' + links[2]);
   });
 
+  check('offers the placement test under the class card, before the sign-up', () => {
+    const cards = Array.from(article.querySelectorAll('.rmdt-card'))
+      .map((card) => card.getAttribute('data-nav') || card.getAttribute('data-step'))
+      .filter(Boolean);
+    const classAt = cards.indexOf('class');
+    const tailorAt = cards.indexOf('tailor');
+    if (classAt === -1 || tailorAt !== classAt + 1) throw new Error('order: ' + cards.join(','));
+    const tailor = article.querySelector('.rmdt-card[data-nav="tailor"]');
+    const button = tailor.querySelector('.rmdt-tailor-btn');
+    if (button.getAttribute('href') !== 'https://www.ryanmembers.com/rmtailor-psy') {
+      throw new Error('href: ' + button.getAttribute('href'));
+    }
+    if (button.textContent.replace(/\s+/g, '') !== '내유형찾기→') throw new Error('label: ' + button.textContent);
+    if (tailor.querySelectorAll('.rmdt-tailor-step').length !== 3) throw new Error('steps');
+    if (tailor.nextElementSibling !== article.querySelector('.rmdt-cta')) throw new Error('the sign-up is not last');
+  });
+
   check('sits directly under the page title and does not repeat the Korean topic', () => {
     const heading = doc.querySelector('h1');
     const titleBox = heading.closest('.wixui-rich-text') || heading;

@@ -90,10 +90,13 @@ describe('rm-daily-talk footer navigation — source', () => {
   test('orders past articles, then the class offer, then the free sign-up', () => {
     const archive = js.indexOf('article.appendChild(renderArchiveCard())');
     const classCard = js.indexOf('article.appendChild(renderClassCard())');
+    const tailor = js.indexOf('article.appendChild(renderTailorCard())');
     const cta = js.indexOf('article.appendChild(renderCta())');
-    assert.ok(archive !== -1 && classCard !== -1 && cta !== -1, 'all three cards are appended');
+    assert.ok(archive !== -1 && classCard !== -1 && cta !== -1, 'all four cards are appended');
     assert.ok(archive < classCard, 'the archive sits above the class offer');
     assert.ok(classCard < cta, 'the class offer sits above the free sign-up');
+    assert.ok(classCard < tailor, 'the placement test follows the class offer');
+    assert.ok(tailor < cta, 'the sign-up card keeps the last word');
     assert.ok(js.indexOf('if (!rendered) return null;') < archive, 'cards live inside #rmdt-root');
   });
 
@@ -212,11 +215,11 @@ describe('rm-daily-talk footer navigation — article selection', () => {
 describe('rm-daily-talk footer navigation — styles', () => {
   test('styles every class the two new cards create', () => {
     const classes = new Set();
-    const regex = /make\('(?:section|a|p|span|h3|ul|li)', '([^']+)'/g;
+    const regex = /make\('(?:section|a|p|span|h3|ul|ol|li)', '([^']+)'/g;
     let match = regex.exec(js);
     while (match) {
       match[1].split(/\s+/).filter(Boolean).forEach((name) => {
-        if (/^rmdt-(archive|class|nav)-/.test(name)) classes.add(name);
+        if (/^rmdt-(archive|class|nav|tailor)-/.test(name)) classes.add(name);
       });
       match = regex.exec(js);
     }
@@ -226,6 +229,15 @@ describe('rm-daily-talk footer navigation — styles', () => {
     });
     assert.includes(css, '#rmdt-root .rmdt-card.is-archive');
     assert.includes(css, '#rmdt-root .rmdt-card.is-class');
+    assert.includes(css, '#rmdt-root .rmdt-card.is-tailor');
+  });
+
+  test('points the placement-test card at the live diagnostic page', () => {
+    assert.includes(js, "tailorUrl: 'https://www.ryanmembers.com/rmtailor-psy'");
+    assert.includes(js, "button.setAttribute('href', NAV.tailorUrl)");
+    assert.includes(js, "'내 유형 찾기'");
+    // the test describes itself; the card must not invent a level or a price
+    assert.excludes(js, '무료 체험 수업');
   });
 
   test('makes the class card the strong offer and the sign-up the quiet one', () => {

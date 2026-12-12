@@ -22,11 +22,12 @@
  *
  * Also hidden here: the contentId / slug lines the template prints under the
  * title. Added to the article: bottom padding so the floating price calculator
- * never covers the last lines, and three cards under the last step card, in
+ * never covers the last lines, and four cards under the last step card, in
  * this order: the past Daily Talk articles (read from the site's magazine
- * sitemap), the academy's 1:1 class page, and the free sign-up / track change
- * card. The reader arriving from the morning Kakao link already receives the
- * card, so the class offer leads and the sign-up card stays the smaller one.
+ * sitemap), the academy's 1:1 class page, the psychologist-style placement
+ * test (/rmtailor-psy), and the free sign-up / track change card. The reader
+ * arriving from the morning Kakao link already receives the card, so the class
+ * offer leads and the sign-up card stays the smaller one.
  */
 (function () {
   'use strict';
@@ -76,6 +77,7 @@
     listUrl: 'https://www.ryanmembers.com/rm-magazine',
     articleBase: 'https://www.ryanmembers.com/rm-magazine/',
     classUrl: 'https://www.ryanmembers.com',
+    tailorUrl: 'https://www.ryanmembers.com/rmtailor-psy',
     limit: 3
   };
   var STAGE_LABELS = {
@@ -1150,6 +1152,39 @@
     return card;
   }
 
+  /**
+   * "내 영어 유형 찾기" — the academy's psychologist-style placement test
+   * (https://www.ryanmembers.com/rmtailor-psy, RM Tailoring System v2).
+   * The class card asks for the larger commitment, so the reader who scrolled
+   * past it still gets a free next step: choose the curriculum they want,
+   * answer five situation questions, and read their English type with a
+   * prescription. The test's own result is where the class conversation
+   * starts, so the card only describes what the test does and never claims a
+   * level, a price or an outcome for the reader.
+   */
+  function renderTailorCard() {
+    var card = make('section', 'rmdt-card is-tailor');
+    card.setAttribute('data-nav', 'tailor');
+    card.appendChild(make('span', 'rmdt-tailor-kicker', 'RM TAILORING SYSTEM · 무료 진단'));
+    card.appendChild(make('h3', 'rmdt-tailor-title', '내 영어 유형은 무엇일까요?'));
+    card.appendChild(make('p', 'rmdt-tailor-copy', '원하는 커리큘럼을 고르고, 다섯 가지 상황에서 진짜 반응을 고르면 나만의 영어 설계도를 찾아 드려요.'));
+
+    var steps = make('ol', 'rmdt-tailor-steps');
+    ['커리큘럼 고르기', '상황 5문항', '나의 처방 확인'].forEach(function (text) {
+      steps.appendChild(make('li', 'rmdt-tailor-step', text));
+    });
+    card.appendChild(steps);
+
+    var button = make('a', 'rmdt-tailor-btn');
+    button.setAttribute('href', NAV.tailorUrl);
+    button.appendChild(make('span', 'rmdt-tailor-btn-label', '내 유형 찾기'));
+    button.appendChild(make('span', 'rmdt-tailor-btn-arrow', '→'));
+    card.appendChild(button);
+
+    card.appendChild(make('p', 'rmdt-tailor-note', '상담 전에 내 유형부터 확인해 보세요.'));
+    return card;
+  }
+
   // --- article -------------------------------------------------------------
 
   function buildArticle(root) {
@@ -1186,9 +1221,11 @@
     }
 
     // The reader already receives the daily card, so the past-article list
-    // comes first, then the class offer, then the free sign-up for a friend.
+    // comes first, then the class offer, then the free placement test for the
+    // reader who is not ready to commit, then the free sign-up for a friend.
     article.appendChild(renderArchiveCard());
     article.appendChild(renderClassCard());
+    article.appendChild(renderTailorCard());
     article.appendChild(renderCta());
 
     var track = trackFromTitle();

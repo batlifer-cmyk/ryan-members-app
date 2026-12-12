@@ -74,12 +74,14 @@ Wix CMS 컬렉션 `RyanDailyTalkContent`의 `contentRich`(리치 텍스트)를 �
 `<COMMIT_SHA>`는 이 파일이 들어 있는 커밋입니다. 스타일을 고칠 때는 커밋을 올리고
 스니펫의 SHA만 바꿉니다(커밋 고정 URL이라 캐시가 안전합니다).
 
-현재 라이브(2026-12-06):
+현재 라이브(2026-12-13):
 
 | 파일 | 스니펫 | SHA |
 | --- | --- | --- |
-| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 5단계 + Message House + LEVEL UP + 3줄 AAA·일러스트 + 지난 글·수업 안내·CTA) | `RM Daily Talk · 기사 4단계 카드` | `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715` |
-| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 하단 지난글·수업 카드) | `RM Daily Talk · 기사 스타일` | `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715` |
+| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 5단계 + Message House + LEVEL UP + 3줄 AAA·일러스트 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `304f0f1bde9840835f86133d7da074c7d9a9858a` |
+| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `304f0f1bde9840835f86133d7da074c7d9a9858a` |
+
+직전 라이브 SHA(2026-12-06)는 `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715`이다.
 
 스니펫 이름(`RM Daily Talk · 기사 4단계 카드`)은 2026-11-20 5단계 개편, 2026-11-21 비즈니스
 Message House 개편, 같은 날 비즈니스 뉴스 카드 개편 뒤에도 바꾸지 않고 SHA만 올렸습니다. 이 스니펫 하나가

@@ -1411,8 +1411,9 @@
   }
 
   /**
-   * The answer plus three options of the same register: up to two of the page's
-   * own other words, then the track's pool. Null when four cannot be filled.
+   * The answer plus three options of the same register: the page's own other
+   * words first (the day's other keywords make the best distractors), then the
+   * track's pool. Null when four cannot be filled.
    */
   function fourOptions(correct, pageItems, pool, seedText) {
     var answer = String(correct == null ? '' : correct).trim();
@@ -1429,7 +1430,7 @@
       options.push(text);
     }
     shuffled(pageItems, random).forEach(function (item) {
-      if (options.length < 3) fill(item);
+      if (options.length < 4) fill(item);
     });
     shuffled(pool, random).forEach(fill);
     if (options.length < 4) return null;

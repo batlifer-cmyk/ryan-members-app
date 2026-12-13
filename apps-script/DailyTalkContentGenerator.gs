@@ -58,6 +58,11 @@
  *             Korean meaning, one Korean line on how today's news used it,
  *             and 2 pattern drills (English + Korean + the highlighted
  *             pattern) — ten drill sentences in all
+ * Room is made for the story a reader must know before work (2026-12-13, after
+ * "비지니스는 요즘 내용이 좀 식상해"): a press-release one-liner (a certification,
+ * an MOU, an award, a recruitment drive, a local government's programme) never
+ * becomes a candidate, and a headline-grade economy word weighs more than an
+ * ordinary business word (see CORE_HINTS / PRESS_RELEASE_PENALTY).
  *
  * A business row generated before 2026-11-21 keeps its Message House step 5;
  * normalize/validate/render still read that shape, so old drafts publish the
@@ -123,7 +128,10 @@ var RM_DAILY_TALK_NEWS = Object.freeze({
     { publisher: '매일경제', url: 'https://www.mk.co.kr/rss/30000001/' },
     { publisher: '한국경제', url: 'https://www.hankyung.com/feed/economy' }
   ],
-  CANDIDATE_LIMIT: 10,
+  // 2026-12-13: 10 candidates was too narrow a choice — the model could only
+  // pick from the same handful of stories, so a press-release one-liner that
+  // happened to repeat economy words won the day. Hand it 20 instead.
+  CANDIDATE_LIMIT: 20,
   FRESH_HOURS: 48,
   KEYWORD_COUNT: 5,
   DRILL_COUNT: 2,
@@ -141,7 +149,68 @@ var RM_DAILY_TALK_NEWS = Object.freeze({
   // Stories this card never teaches: the lesson has to stay neutral.
   BLOCKED_TITLE: /(국회|대통령|여당|야당|정당|총선|대선|선거|탄핵|검찰|경찰|구속|영장|피의자|재판|살인|성범죄|성폭행|마약|복권|시험|입시|수능|생도|사망|부고|부상|화재|전쟁|미사일|북한|우크라|푸틴|이스라엘|하마스|프로야구|KBO|축구|야구|배구|농구|올림픽|연예|아이돌|드라마|음주운전)/,
   // Stories that are business/economy (one hit is enough to become a candidate).
-  TOPIC_HINTS: /(금리|환율|물가|인상|인하|수출|수입|무역|관세|반도체|반도체|배터리|전기차|조선|자동차|항공|물류|항만|유가|원유|에너지|원전|재생에너지|전력|증시|코스피|주가|실적|영업이익|매출|투자|펀드|채권|국채|가계부채|부동산|집값|전세|월세|고용|취업|임금|최저임금|소비|매출|기업|그룹|공장|생산|제조|수주|계약|인수|합병|구조조정|감원|연준|Fed|ECB|GDP|성장률|경제|산업|통상|공급망|데이터센터|AI|인공지능|클라우드|스타트업|벤처|은행|보험|카드|결제|핀테크|가상자산|비트코인|달러|엔화|위안|브렉시트|EU|OECD|IEA|IMF|수출입은행|한국은행|기획재정부|산업부)/
+  TOPIC_HINTS: /(금리|환율|물가|인상|인하|수출|수입|무역|관세|반도체|반도체|배터리|전기차|조선|자동차|항공|물류|항만|유가|원유|에너지|원전|재생에너지|전력|증시|코스피|주가|실적|영업이익|매출|투자|펀드|채권|국채|가계부채|부동산|집값|전세|월세|고용|취업|임금|최저임금|소비|매출|기업|그룹|공장|생산|제조|수주|계약|인수|합병|구조조정|감원|연준|Fed|ECB|GDP|성장률|경제|산업|통상|공급망|데이터센터|AI|인공지능|클라우드|스타트업|벤처|은행|보험|카드|결제|핀테크|가상자산|비트코인|달러|엔화|위안|브렉시트|EU|OECD|IEA|IMF|수출입은행|한국은행|기획재정부|산업부)/,
+  /**
+   * Headline-grade economy words and what each is worth (2026-12-13).
+   *
+   * The user read a card about an export-certification notice and said
+   * "비지니스는 요즘 내용이 좀 식상해. 아주 핵심이 되는 경제뉴스이면 좋겠네". Counting
+   * business words treated 인증·수출·기업 in that notice exactly like
+   * 기준금리·환율·반도체, so a notice that repeats three ordinary words ranked
+   * with the Fed's rate decision. These are the words an office worker must
+   * know before work: rates, the exchange rate, prices, the Fed and the Bank of
+   * Korea, the market, big tech, semiconductors and AI, exports and tariffs,
+   * energy. A word counts once per story, whatever its count, and its weight is
+   * added to the plain TOPIC_HINTS count.
+   */
+  CORE_HINTS: [
+    { pattern: '기준금리', weight: 5 },
+    { pattern: '환율|원·달러|원달러', weight: 5 },
+    { pattern: '금리', weight: 3 },
+    { pattern: '물가|인플레이션', weight: 4 },
+    { pattern: '연준|Fed|연방준비제도', weight: 4 },
+    { pattern: '한국은행|한은', weight: 3 },
+    { pattern: '반도체|HBM|D램', weight: 4 },
+    { pattern: '인공지능|\\bAI\\b', weight: 4 },
+    { pattern: '빅테크|엔비디아|테슬라|오픈AI|마이크로소프트|애플|구글|메타', weight: 4 },
+    { pattern: '삼성전자|SK하이닉스|현대차|기아|포스코|LG에너지솔루션|삼성SDI|한화', weight: 4 },
+    { pattern: '코스피|코스닥|나스닥|증시|주가|시가총액', weight: 4 },
+    { pattern: '영업이익|실적|매출', weight: 3 },
+    { pattern: '\\bGDP\\b|성장률', weight: 3 },
+    { pattern: '관세|통상|무역', weight: 3 },
+    { pattern: '공급망', weight: 3 },
+    { pattern: '유가|원유|OPEC|감산', weight: 3 },
+    { pattern: '국채|채권', weight: 3 },
+    { pattern: '수출|수입|무역수지', weight: 2 },
+    { pattern: '달러|엔화|위안', weight: 2 },
+    { pattern: '부동산|집값', weight: 2 }
+  ],
+  /**
+   * A press-release one-liner is not the morning news, so it never becomes a
+   * candidate: a certification notice, a signing ceremony (MOU), an award or a
+   * launch event, a recruitment or a donation drive, a local government's
+   * support programme. These markers never head a core economy story, so they
+   * are removed outright; the softer clues that a real story can carry (seminar,
+   * forum, exhibition, 지역, 인증) subtract in PRESS_RELEASE_PENALTY instead.
+   */
+  PRESS_RELEASE_TITLE: /(인증\s*(?:수출입|수출|취득|획득|기업)|수출입\s*인증|업무\s*협약|협약\s*체결|MOU|양해각서|발대식|출범식|기념식|시상식|표창|캠페인|봉사|(?:^|[^중])기부|성금|후원금|공모전|공모\s*사업|(?:참가|참여|직원|수강생|신청자|회원)\s*모집|모집\s*공고|지자체|구청|군청|도청|지원\s*사업)/,
+  /** How much a story smells of a press release; subtracted from its score. */
+  PRESS_RELEASE_PENALTY: [
+    { pattern: '세미나|포럼|박람회|전시회|설명회|워크숍|간담회', weight: 4 },
+    { pattern: '수료|발대|출범', weight: 4 },
+    { pattern: '어워즈|시상식|시상|감사패|공로패|최우수|우수\s*(?:기업|사례)', weight: 4 },
+    { pattern: '수상(?!한)|수상자', weight: 3 },
+    { pattern: '선정|위촉|임명|취임', weight: 3 },
+    { pattern: '인증', weight: 2 },
+    { pattern: '행사|축제|개최|참석', weight: 2 },
+    { pattern: '지역|소상공인|전통시장|재단', weight: 3 },
+    { pattern: '무료|나눔|기증|후원', weight: 3 },
+    { pattern: '모집', weight: 2 },
+    // A politician's remark around the economy (a Fed official's email, a
+    // White House comment) is not a market fact. 관세·무역 still carry a tariff
+    // story on its own weight, so the penalty only ranks it below the market news.
+    { pattern: '트럼프|백악관', weight: 3 }
+  ]
 });
 
 /**
@@ -820,7 +889,9 @@ function newsTitleKey_(title) {
  * The Google News business feed also carries crime, exam and war stories, so a
  * candidate must read like economy/business news: it needs at least one
  * business word in the title or summary, and the plain filter above still
- * rejects the obviously off-topic ones.
+ * rejects the obviously off-topic ones. A press-release one-liner (certification,
+ * MOU, ceremony, recruitment, local government support) is dropped before it is
+ * scored, and the rest are ranked by how big a story they are (newsTopicScore_).
  */
 function selectNewsCandidates(items, options) {
   var opts = options || {};
@@ -836,6 +907,7 @@ function selectNewsCandidates(items, options) {
     var title = String(item.title || '').replace(/\s+/g, ' ').trim();
     if (title.length < 8) return;
     if (RM_DAILY_TALK_NEWS.BLOCKED_TITLE.test(title)) return;
+    if (RM_DAILY_TALK_NEWS.PRESS_RELEASE_TITLE.test(title)) return;
     if (item.publishedMs && nowMs && nowMs - item.publishedMs > freshMs) return;
     var summary = String(item.summary || '').trim().slice(0, RM_DAILY_TALK_NEWS.SUMMARY_TEXT_MAX_CHARS);
     var score = newsTopicScore_(title + ' ' + summary);
@@ -855,7 +927,8 @@ function selectNewsCandidates(items, options) {
     });
   });
 
-  // Best business fit first; the newest story wins among equals.
+  // Best business fit first (how big a story it is, see newsTopicScore_); the
+  // newest story wins among equals.
   kept.sort(function (left, right) {
     if (left.score !== right.score) return right.score - left.score;
     if (left.publishedMs !== right.publishedMs) return right.publishedMs - left.publishedMs;
@@ -875,10 +948,49 @@ function selectNewsCandidates(items, options) {
   });
 }
 
-/** How many business/economy words a headline and summary carry. */
+/**
+ * How strongly a story reads as the morning's core economy news (2026-12-13).
+ *
+ *   plain business words (TOPIC_HINTS, each counted once)
+ * + headline-grade words (CORE_HINTS) at their own weight
+ * - press-release clues (PRESS_RELEASE_PENALTY)
+ *
+ * A story that comes out at zero or below is not today's news, so the caller
+ * drops it. Counting occurrences let a notice that repeats 인증·수출·기업 climb
+ * past the Fed's rate decision; a distinct headline word and its weight cannot.
+ */
 function newsTopicScore_(text) {
-  var matches = String(text === null || text === undefined ? '' : text).match(new RegExp(RM_DAILY_TALK_NEWS.TOPIC_HINTS.source, 'g'));
-  return matches ? matches.length : 0;
+  var source = String(text === null || text === undefined ? '' : text);
+  var score = newsHintCount_(source, RM_DAILY_TALK_NEWS.TOPIC_HINTS) +
+    newsHintWeight_(source, RM_DAILY_TALK_NEWS.CORE_HINTS) -
+    newsHintWeight_(source, RM_DAILY_TALK_NEWS.PRESS_RELEASE_PENALTY);
+  return Math.max(0, score);
+}
+
+/** How many DIFFERENT hints of a pattern the text carries (a repeat counts once). */
+function newsHintCount_(text, pattern) {
+  var source = String(text === null || text === undefined ? '' : text);
+  var hits = source.match(new RegExp(pattern.source, 'g'));
+  if (!hits) return 0;
+  var seen = {};
+  var count = 0;
+  hits.forEach(function (hit) {
+    if (seen[hit]) return;
+    seen[hit] = true;
+    count += 1;
+  });
+  return count;
+}
+
+/** The summed weight of the [{pattern, weight}] hints the text carries. */
+function newsHintWeight_(text, hints) {
+  var source = String(text === null || text === undefined ? '' : text);
+  var total = 0;
+  (hints || []).forEach(function (hint) {
+    if (!hint || !hint.pattern) return;
+    if (new RegExp(hint.pattern, 'i').test(source)) total += Number(hint.weight) || 0;
+  });
+  return total;
 }
 
 /** The numbered news list the prompt shows the model. */
@@ -1442,6 +1554,15 @@ function buildBusinessNewsPrompt_(options) {
     'Choose ONE neutral story from the numbered news list the user gives you: interest rates, inflation, the exchange rate, exports,',
     'semiconductors and technology, energy, shipping and logistics, company earnings, hiring and wages, or global trade policy.',
     'Never choose politics, elections, partisan conflict, crime, war, sports or entertainment.',
+    '',
+    'Pick the story a Korean office worker must know before work, not the story that merely mentions the economy:',
+    'a rate decision by the Fed or the Bank of Korea, a jump or slide in the won-dollar rate, prices and inflation, the stock market,',
+    'big-tech and semiconductor earnings or investment (Nvidia, Samsung Electronics, SK Hynix, HBM, AI), a tariff or a supply-chain shift,',
+    'oil and energy. The list is already ordered with the biggest story first, and its numbers are for citing — take the highest impact one, not the first.',
+    'Skip the press-release one-liners a daily feed is full of. A company, a public agency or a local government announcing a certification,',
+    'an award, a ceremony, a seminar, a forum, an exhibition, a memorandum of understanding, a recruitment or a donation drive is promotion,',
+    'not the morning news: the reader learns nothing about the market or the economy. When the list holds both a big story and one of these,',
+    'the big story is always the card.',
     'Never add an opinion, a forecast, an investment tip, or a number that is not in the news list.',
     '',
     'Meaning first, words second: the English headline and every drill sentence is how a native speaker says the story, never the Korean',
@@ -1454,7 +1575,7 @@ function buildBusinessNewsPrompt_(options) {
   ].join('\n');
 
   var lines = [
-    'Today\'s news candidates, newest first (the number in brackets is its sourceIndex):',
+    'Today\'s news candidates, biggest story first (the number in brackets is its sourceIndex):',
     (candidates.length ? formatNewsCandidatesForPrompt(candidates) : '(no candidates were provided — use the news seed below)'),
     (seed ? 'Story seed (use it when it fits one of the candidates): ' + seed : ''),
     (opts.date ? 'Send date: ' + opts.date : ''),
@@ -1464,6 +1585,7 @@ function buildBusinessNewsPrompt_(options) {
     '- topicEn: the lesson title in English, 2-5 words, no ending period (a short label such as Rates On Hold, not the headline).',
     '- topicKo: the same title in natural Korean, no English in parentheses.',
     '- news.headlineEn: today\'s headline in English, one line, at most 16 words, neutral and factual.',
+    '- The card covers ONE story: the highest-impact candidate on the list. Do not blend a certification, an MOU or an event into it.',
     '- news.summaryKo: ' + RM_DAILY_TALK_NEWS.MIN_SUMMARY_LINES + ' or ' + RM_DAILY_TALK_NEWS.MAX_SUMMARY_LINES + ' Korean sentences that tell the story — what happened,',
     '  the number or the decision, and what it changes for a Korean worker. Facts from the news list only, no opinion.',
     '- news.sourceIndexes: the bracket numbers of the 1-' + RM_DAILY_TALK_NEWS.MAX_SOURCE_PICKS + ' news items the summary is based on.',

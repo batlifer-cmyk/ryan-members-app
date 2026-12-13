@@ -410,6 +410,15 @@ describe('buildContentPrompt', () => {
     assert.includes(business.user, 'Facts from the news list only');
   });
 
+  test('the business prompt asks for the morning\'s core economy story, not a press release', () => {
+    const business = buildContentPrompt('BUSINESS', { news: NEWS_CANDIDATES });
+    assert.includes(business.system, 'Pick the story a Korean office worker must know before work');
+    assert.includes(business.system, 'Skip the press-release one-liners');
+    assert.includes(business.system, 'a memorandum of understanding');
+    assert.includes(business.user, 'biggest story first');
+    assert.includes(business.user, 'the highest-impact candidate on the list');
+  });
+
   test('keeps a whole clause in one chip and reads it in the clause\'s English order', () => {
     const prompt = buildContentPrompt('SMALL_TALK', {});
     // One clause / phrase is one chip: never 실내에 + 있을 때 split across 어디서 and 언제.
@@ -1493,6 +1502,58 @@ describe('selectNewsCandidates', () => {
       Object.assign({}, base, { title: '사흘 전 지난 소식 정리', publishedMs: Date.parse('2026-11-18T00:00:00Z') })
     ];
     assert.equal(selectNewsCandidates(items, { now, freshHours: 48 }).length, 0);
+  });
+});
+
+/**
+ * 2026-12-13, after the 인증 수출입 기업 card: the business card takes the
+ * morning's core economy news, not the press release that repeats three
+ * ordinary business words. The user's words: "비지니스는 요즘 내용이 좀 식상해.
+ * 아주 핵심이 되는 경제뉴스이면 좋겠네".
+ */
+describe('core economy news ranking', () => {
+  const base = { publisher: '매일경제', url: 'https://a', dateKey: '2026-12-13', summary: '' };
+  const now = '2026-12-13T02:00:00Z';
+  const story = (title, hoursAgo) => Object.assign({}, base, {
+    title,
+    publishedMs: Date.parse(now) - (hoursAgo === undefined ? 1 : hoursAgo) * 3600000
+  });
+
+  test('drops the press-release one-liners the feed is full of', () => {
+    const items = [
+      story('인증 수출입 기업 6% 늘어…수출 중소기업 지원 확대'),
+      story('A사, B사와 업무협약 체결…수출 물류 협력'),
+      story('C공단, 수출기업 대상 세미나 개최'),
+      story('D은행, 지역 소상공인의 날 기념식 열고 상생 협약'),
+      story('E재단, 스타트업 공모전 참가 기업 모집')
+    ];
+    assert.deepEqual(selectNewsCandidates(items, { now }), []);
+  });
+
+  test('a rate decision outranks a notice that repeats ordinary business words', () => {
+    const items = [
+      story('중기부, 수출 기업 금융 지원 확대…기업당 최대 3억'),
+      story('연준, 기준금리 동결…내년 인하엔 신중', 5)
+    ];
+    const picked = selectNewsCandidates(items, { now });
+    assert.equal(picked.length, 2);
+    assert.equal(picked[0].title, '연준, 기준금리 동결…내년 인하엔 신중');
+  });
+
+  test('the market and big-tech words carry the most weight', () => {
+    const big = story('삼성전자 4분기 영업이익 급증…HBM 수요 폭발');
+    const small = story('달러 표시 채권 발행 늘어');
+    assert.ok(newsTopicScore_(big.title) > newsTopicScore_(small.title) * 1.5);
+  });
+
+  test('hands the model up to 20 candidates to choose from', () => {
+    assert.equal(RM_DAILY_TALK_NEWS.CANDIDATE_LIMIT, 20);
+    const items = [];
+    for (let i = 0; i < 25; i += 1) items.push(story('반도체 수출 단신 ' + i + '호 확대', i + 1));
+    const picked = selectNewsCandidates(items, { now });
+    assert.equal(picked.length, 20);
+    assert.equal(picked[0].index, 1);
+    assert.equal(picked[19].index, 20);
   });
 });
 

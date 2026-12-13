@@ -193,7 +193,7 @@ var RM_DAILY_TALK_NEWS = Object.freeze({
    * are removed outright; the softer clues that a real story can carry (seminar,
    * forum, exhibition, 지역, 인증) subtract in PRESS_RELEASE_PENALTY instead.
    */
-  PRESS_RELEASE_TITLE: /(인증\s*(?:수출입|수출|취득|획득|기업)|수출입\s*인증|업무\s*협약|협약\s*체결|MOU|양해각서|발대식|출범식|기념식|시상식|표창|캠페인|봉사|(?:^|[^중])기부|성금|후원금|공모전|공모\s*사업|(?:참가|참여|직원|수강생|신청자|회원)\s*모집|모집\s*공고|지자체|구청|군청|도청|지원\s*사업)/,
+  PRESS_RELEASE_TITLE: /(인증\s*(?:수출입|수출|기업)|수출입\s*인증|업무\s*협약|협약\s*체결|MOU|양해각서|발대식|출범식|기념식|시상식|표창|캠페인|봉사|(?:^|[^중])기부|성금|후원금|공모전|공모\s*사업|(?:참가|참여|직원|수강생|신청자|회원)\s*모집|모집\s*공고|지자체|구청|군청|도청|지원\s*사업)/,
   /** How much a story smells of a press release; subtracted from its score. */
   PRESS_RELEASE_PENALTY: [
     { pattern: '세미나|포럼|박람회|전시회|설명회|워크숍|간담회', weight: 4 },

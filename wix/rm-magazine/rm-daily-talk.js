@@ -1740,29 +1740,31 @@
     function slotList() { return Array.prototype.slice.call(slots.children); }
 
     function check() {
+      var slotsList = slotList();
       var filled = 0;
+      slotsList.forEach(function (slot) {
+        if (slot.classList.contains('is-filled')) filled += 1;
+      });
+      // While cards are still being placed nothing is judged: a half-built
+      // order is not a wrong one.
+      if (filled < 3) {
+        slotsList.forEach(function (slot) { slot.classList.remove('is-right', 'is-wrong'); });
+        feedback.textContent = '';
+        return;
+      }
       var right = 0;
-      var wrong = 0;
-      slotList().forEach(function (slot, index) {
-        slot.classList.remove('is-right', 'is-wrong');
-        if (!slot.classList.contains('is-filled')) return;
-        filled += 1;
+      slotsList.forEach(function (slot, index) {
         if (Number(slot.getAttribute('data-filled')) === index) {
           right += 1;
           slot.classList.add('is-right');
         } else {
-          wrong += 1;
           slot.classList.add('is-wrong');
         }
       });
-      if (filled < 3) {
-        feedback.textContent = '';
-        return;
-      }
       if (right === 3) {
         solved = true;
         box.classList.add('is-correct');
-        slotList().forEach(function (slot, index) {
+        slotsList.forEach(function (slot, index) {
           slot.querySelector('.rmdt-slot-role').textContent = steps[index].label;
         });
         feedback.textContent = '정답! Answer → Add → Ask 순서예요.';
@@ -1770,9 +1772,9 @@
         settle(true);
         return;
       }
-      feedback.textContent = wrong === 3
-        ? '아직 순서가 달라요. 카드를 눌러 빼고 다시 놓아 보세요.'
-        : (right ? right + '개는 제자리에 있어요. 나머지를 바꿔 보세요.' : '순서가 조금 달라요. 카드를 눌러 빼고 다시 놓아 보세요.');
+      feedback.textContent = right
+        ? right + '개는 제자리에 있어요. 나머지를 바꿔 보세요.'
+        : '순서가 조금 달라요. 카드를 눌러 빼고 다시 놓아 보세요.';
     }
 
     function place(button) {

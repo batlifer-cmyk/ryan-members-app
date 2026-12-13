@@ -1232,6 +1232,285 @@
 }
 #rmdt-root .rmdt-cta-sep { color: #b8b2a3; }
 
+/* --- practice quizzes (2026-12-13) --------------------------------------- */
+/* The warm-up stands between the intro and the illustration: warm cream, one
+   question, four full-width taps. It is not a step card, so it never takes a
+   STEP badge away from the lesson. */
+#rmdt-root .rmdt-warmup {
+  margin: 0 0 20px;
+  padding: 16px 16px 15px;
+  border: 1px solid #eadfc6;
+  border-radius: 18px;
+  background: linear-gradient(158deg, #fffdf6 0%, #f8f1e0 100%);
+}
+#rmdt-root .rmdt-warmup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#rmdt-root .rmdt-warmup-kicker {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: #96772c;
+}
+#rmdt-root .rmdt-warmup-note {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #a99a78;
+}
+#rmdt-root .rmdt-warmup-label {
+  margin: 12px 0 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8a7748;
+}
+#rmdt-root .rmdt-warmup-topic {
+  margin: 4px 0 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: #2a2418;
+}
+#rmdt-root .rmdt-warmup-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #8a8272;
+}
+#rmdt-root .rmdt-warmup-ask {
+  margin: 13px 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #5c5442;
+}
+#rmdt-root .rmdt-warmup-foot {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #a0947a;
+}
+
+/* The four taps are the whole interaction, so they stay at thumb size. */
+#rmdt-root .rmdt-options { display: grid; gap: 7px; }
+#rmdt-root .rmdt-option {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 13px;
+  border: 1px solid #e3dccb;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--rmdt-ink);
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+#rmdt-root .rmdt-option:active { transform: translateY(1px); }
+#rmdt-root .rmdt-option.is-answer { border-color: #0f7a52; background: #eaf6f0; color: #0d5c3f; }
+#rmdt-root .rmdt-option.is-right { border-color: #0f7a52; background: #0f7a52; color: #ffffff; }
+#rmdt-root .rmdt-option.is-wrong { border-color: #b0413e; background: #fbeceb; color: #8d3330; }
+#rmdt-root .rmdt-feedback {
+  margin: 9px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #5c5442;
+}
+#rmdt-root .rmdt-feedback:empty { display: none; }
+#rmdt-root .rmdt-warmup.is-correct .rmdt-feedback { color: #0d5c3f; }
+#rmdt-root .rmdt-warmup.is-incorrect .rmdt-feedback { color: #8d3330; }
+
+/* The review quiz is one card with numbered parts, so the reader sees how much
+   is left without a separate screen. */
+#rmdt-root .rmdt-card.is-quiz { --rmdt-tone: #2f5f4c; --rmdt-tint: #e9f2ee; padding-bottom: 15px; }
+#rmdt-root .rmdt-quiz-part {
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px solid #efeade;
+}
+#rmdt-root .rmdt-lead + .rmdt-quiz-part { margin-top: 4px; padding-top: 0; border-top: 0; }
+#rmdt-root .rmdt-part-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+#rmdt-root .rmdt-part-num {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--rmdt-tint);
+  color: var(--rmdt-tone);
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#rmdt-root .rmdt-part-names { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+#rmdt-root .rmdt-part-title { font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--rmdt-ink); }
+#rmdt-root .rmdt-part-sub { font-size: 10.5px; font-weight: 600; line-height: 1.4; color: #98a29b; }
+#rmdt-root .rmdt-part-count { flex: 0 0 auto; font-size: 10.5px; font-weight: 800; color: #a4ada7; }
+#rmdt-root .rmdt-q { margin-top: 12px; }
+#rmdt-root .rmdt-q + .rmdt-q { margin-top: 15px; padding-top: 13px; border-top: 1px dashed #eee7d8; }
+#rmdt-root .rmdt-q-prompt {
+  margin: 0 0 8px;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-q-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #8b948d;
+}
+#rmdt-root .rmdt-q-prompt + .rmdt-q-hint { margin-top: -4px; }
+#rmdt-root .rmdt-blank {
+  display: inline-block;
+  min-width: 72px;
+  padding: 0 5px;
+  border-bottom: 2px solid #b9c9c0;
+  color: #8b948d;
+  text-align: center;
+}
+#rmdt-root .rmdt-blank.is-filled {
+  border-bottom-color: #0f7a52;
+  border-radius: 4px 4px 0 0;
+  background: #eaf6f0;
+  color: #0d5c3f;
+}
+
+/* Part 3: three numbered slots, then the sentence cards to place in them. */
+#rmdt-root .rmdt-slots { display: grid; gap: 7px; margin-top: 10px; }
+#rmdt-root .rmdt-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border: 1.5px dashed #d9d2c1;
+  border-radius: 12px;
+  background: #fcfaf4;
+}
+#rmdt-root .rmdt-slot-num {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #efe9db;
+  color: #8a7f68;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#rmdt-root .rmdt-slot.is-filled { border-style: solid; border-color: #d9d2c1; background: #ffffff; }
+#rmdt-root .rmdt-slot.is-right { border-color: #0f7a52; background: #f2faf6; }
+#rmdt-root .rmdt-slot.is-wrong { border-color: #b0413e; background: #fbeceb; }
+#rmdt-root .rmdt-slot-role {
+  display: none;
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e6f5ee;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0d5c3f;
+}
+#rmdt-root .rmdt-slot.is-right .rmdt-slot-role { display: inline-block; }
+#rmdt-root .rmdt-order-pool { display: grid; gap: 7px; margin-top: 10px; }
+#rmdt-root .rmdt-order-pool:empty { display: none; }
+#rmdt-root .rmdt-order-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #e3dccb;
+  border-radius: 12px;
+  background: #ffffff;
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+#rmdt-root .rmdt-order-card:active { transform: translateY(1px); }
+#rmdt-root .rmdt-slot .rmdt-order-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#rmdt-root .rmdt-order-en {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-order-ko {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #8b948d;
+}
+#rmdt-root .rmdt-slot.is-right .rmdt-order-en { color: #0d5c3f; }
+#rmdt-root .rmdt-quiz-reset {
+  min-height: 38px;
+  margin-top: 10px;
+  padding: 8px 13px;
+  border: 1px solid #e0d9c8;
+  border-radius: 10px;
+  background: #ffffff;
+  -webkit-appearance: none;
+  appearance: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5f6b64;
+  cursor: pointer;
+}
+#rmdt-root .rmdt-quiz-reset[hidden] { display: none; }
+#rmdt-root .rmdt-quiz-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 1px solid #efeade;
+}
+#rmdt-root .rmdt-quiz-badge { font-size: 12px; font-weight: 800; color: #8b948d; }
+#rmdt-root .rmdt-quiz-badge.is-done { color: #0d5c3f; }
+#rmdt-root .rmdt-quiz-hint { font-size: 11.5px; font-weight: 600; text-align: right; color: #5f8a76; }
+#rmdt-root .rmdt-quiz-hint:empty { display: none; }
+
 /* --- page level (mobile) ------------------------------------------------- */
 @media (max-width: 749px) {
   #rmdt-root { padding-bottom: 148px; }
@@ -1259,6 +1538,15 @@
   #rmdt-root .rmdt-kw-index-text { max-width: 180px; }
   #rmdt-root .rmdt-card.is-archive,
   #rmdt-root .rmdt-card.is-class { border-radius: 16px; padding: 18px 14px 16px; }
+  /* the warm-up and the quiz are one column of thumb taps on a phone */
+  #rmdt-root .rmdt-warmup { padding: 15px 14px 14px; border-radius: 16px; }
+  #rmdt-root .rmdt-warmup-topic { font-size: 19px; }
+  #rmdt-root .rmdt-warmup-ask { font-size: 13px; }
+  #rmdt-root .rmdt-option { min-height: 46px; font-size: 14px; padding: 10px 12px; }
+  #rmdt-root .rmdt-q-prompt { font-size: 15px; }
+  #rmdt-root .rmdt-order-card { min-height: 50px; padding: 11px 12px; }
+  #rmdt-root .rmdt-slot { min-height: 54px; }
+  #rmdt-root .rmdt-order-en { font-size: 13.5px; }
   #rmdt-root .rmdt-card.is-tailor { border-radius: 16px; padding: 18px 14px 16px; }
   #rmdt-root .rmdt-archive-title { font-size: 14px; }
   #rmdt-root .rmdt-class-title { font-size: 18px; }

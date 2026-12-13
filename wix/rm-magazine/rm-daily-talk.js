@@ -407,7 +407,7 @@
 
   // --- renderers -----------------------------------------------------------
 
-  function renderHero(hero) {
+  function renderHero(hero, warmup) {
     var box = make('div', 'rmdt-hero');
     box.appendChild(make('span', 'rmdt-kicker', HERO_KICKER));
     if (hero.titleEn) box.appendChild(make('h2', 'rmdt-title-en', hero.titleEn));
@@ -420,6 +420,10 @@
       if (hero.snackKo) snack.appendChild(make('p', 'rmdt-snack-ko', hero.snackKo));
       box.appendChild(snack);
     }
+    // The warm-up question sits under the intro and above the picture, so the
+    // reader meets one word before the lesson and the illustration still opens
+    // STEP 1 (2026-12-13).
+    if (warmup) box.appendChild(warmup);
     // The illustration closes the hero: the three-line intro is what the reader
     // came for, so the picture sits under it and leads into STEP 1.
     if (hero.image) {
@@ -816,10 +820,13 @@
   }
 
   /** The whole business news card: briefing first, then KEYWORD 1..5. */
-  function buildNewsDrillCards(newsSections, keywordSections) {
-    var keywords = keywordSections.map(parseKeywordSection)
+  function parseKeywords(keywordSections) {
+    return keywordSections.map(parseKeywordSection)
       .filter(function (keyword) { return keyword.expression || keyword.drills.length; })
       .sort(function (left, right) { return left.index - right.index; });
+  }
+
+  function buildNewsDrillCards(newsSections, keywords) {
     if (!keywords.length) return [];
 
     var cards = [];
@@ -1202,23 +1209,38 @@
     var article = make('div', '', null);
     article.id = 'rmdt-root';
     var hero = parseHero(heroNodes);
-    if (hero.titleEn || hero.titleKo || hero.snackEn) article.appendChild(renderHero(hero));
 
     var cards;
+    var quiz;
     if (keywordSections.length) {
-      cards = buildNewsDrillCards(newsSections, keywordSections);
+      var keywords = parseKeywords(keywordSections);
+      cards = buildNewsDrillCards(newsSections, keywords);
+      quiz = newsQuizModel(keywords);
+    } else if (fiveStep) {
+      var five = parseFiveStep(lesson);
+      cards = buildFiveStepCards(five);
+      quiz = fiveStepQuizModel(five);
     } else {
-      cards = fiveStep ? buildFiveStepCards(lesson) : buildFourStepCards(lesson);
+      cards = buildFourStepCards(lesson);
+      quiz = legacyQuizModel(lesson);
     }
     var rendered = cards.filter(Boolean).length;
-    cards.forEach(function (card) { if (card) article.appendChild(card); });
     if (!rendered) return null;
+
+    var warmup = quiz ? renderWarmup(quiz) : null;
+    if (hero.titleEn || hero.titleKo || hero.snackEn) article.appendChild(renderHero(hero, warmup));
+    else if (warmup) article.appendChild(warmup);
+    cards.forEach(function (card) { if (card) article.appendChild(card); });
 
     // LEVEL UP sits under STEP 5 (2026-11-30); a day without one adds nothing.
     if (levelUpSection) {
       var levelUpCard = renderLevelUp(parseLevelUp(levelUpSection.nodes), levelUpSection.title);
       if (levelUpCard) article.appendChild(levelUpCard);
     }
+
+    // The review quiz closes the lesson, before the past-article list.
+    var review = quiz ? renderReview(quiz) : null;
+    if (review) article.appendChild(review);
 
     // The reader already receives the daily card, so the past-article list
     // comes first, then the class offer, then the free placement test for the
@@ -1233,7 +1255,7 @@
     return article;
   }
 
-  function buildFiveStepCards(lesson) {
+  function parseFiveStep(lesson) {
     var byStep = {};
     lesson.forEach(function (section) { byStep[section.step] = section; });
     var words = byStep[1] ? parseWords(byStep[1].nodes) : { lead: '', words: [] };
@@ -1242,14 +1264,82 @@
     var english = byStep[4] ? parseNumbered(byStep[4].nodes) : { lead: '', rows: [] };
     var aaa = byStep[5] ? parseAaa(byStep[5].nodes) : { lead: '', pick: 0, steps: [], messageHouse: false };
     var messageHouse = aaa.messageHouse || /MESSAGE\s*HOUSE/i.test((byStep[5] && byStep[5].title) || '');
+    return { words: words, korean: korean, order: order, english: english, aaa: aaa, messageHouse: messageHouse };
+  }
 
+  function buildFiveStepCards(five) {
     return [
-      renderWords(words),
-      renderSentences(korean, 2, 'rmdt-sentences', 'rmdt-sentence-text'),
-      renderOrder(order),
-      renderSentences(english, 4, 'rmdt-english', 'rmdt-english-text'),
-      renderAaa(aaa, { korean: korean, english: english }, messageHouse ? MESSAGE_HOUSE_INFO : STEP_INFO[5])
+      renderWords(five.words),
+      renderSentences(five.korean, 2, 'rmdt-sentences', 'rmdt-sentence-text'),
+      renderOrder(five.order),
+      renderSentences(five.english, 4, 'rmdt-english', 'rmdt-english-text'),
+      renderAaa(five.aaa, { korean: five.korean, english: five.english }, five.messageHouse ? MESSAGE_HOUSE_INFO : STEP_INFO[5])
     ];
+  }
+
+  // --- quiz models (the quiz engine reads these, never the DOM again) -------
+
+  /** STEP 1..5 article: words, the English sentences with their Korean. */
+  function fiveStepQuizModel(five) {
+    var track = /business/i.test(trackFromTitle()) ? 'business' : 'smalltalk';
+    var sentences = five.english.rows.map(function (row) {
+      var korean = five.korean.rows.filter(function (item) { return item.index === row.index; })[0];
+      return { en: row.text, ko: korean ? korean.text : '' };
+    });
+    return {
+      kind: 'steps',
+      track: track,
+      words: five.words.words.filter(function (word) { return word.en && word.ko; }),
+      sentences: sentences,
+      drills: [],
+      keywords: [],
+      aaa: five.aaa.steps,
+      wordLabel: 'STEP 1 · KEY WORDS',
+      blankLabel: five.messageHouse ? 'STEP 5 · MESSAGE HOUSE' : 'STEP 4 · ENGLISH SENTENCES'
+    };
+  }
+
+  /** Business news card: the five keywords and their drill sentences. */
+  function newsQuizModel(keywords) {
+    var drills = [];
+    keywords.forEach(function (keyword) {
+      (keyword.drills || []).forEach(function (drill) {
+        drills.push({ en: drill.en, ko: drill.ko, expression: keyword.expression, index: drill.index });
+      });
+    });
+    return {
+      kind: 'news',
+      track: 'business',
+      words: keywords.filter(function (keyword) { return keyword.expression && keyword.meaning; })
+        .map(function (keyword) { return { en: keyword.expression, ko: keyword.meaning }; }),
+      sentences: [],
+      drills: drills,
+      keywords: keywords,
+      aaa: [],
+      wordLabel: 'KEYWORD ' + keywords.length + '개 중 3개',
+      blankLabel: '오늘의 패턴 드릴'
+    };
+  }
+
+  /** Articles published before 2026-11-20: chunks, then the AAA stages. */
+  function legacyQuizModel(lesson) {
+    var chunksSection = lesson.filter(function (section) { return section.step === 1; })[0];
+    var stagesSection = lesson.filter(function (section) { return section.step === 3; })[0];
+    var chunks = chunksSection ? parseChunks(chunksSection.nodes).chunks : [];
+    var stages = stagesSection ? parseStages(stagesSection.nodes).stages : [];
+    return {
+      kind: 'legacy',
+      track: /business/i.test(trackFromTitle()) ? 'business' : 'smalltalk',
+      words: chunks.filter(function (chunk) { return chunk.en && chunk.ko; })
+        .map(function (chunk) { return { en: chunk.en, ko: chunk.ko }; }),
+      sentences: stages.filter(function (stage) { return stage.en; })
+        .map(function (stage) { return { en: stage.en, ko: stage.ko || '' }; }),
+      drills: [],
+      keywords: [],
+      aaa: stages.map(function (stage) { return { label: stage.label, en: stage.en, ko: stage.ko }; }),
+      wordLabel: 'STEP 1 · KEY CHUNKS',
+      blankLabel: 'STEP 3 · AAA'
+    };
   }
 
   function buildFourStepCards(lesson) {
@@ -1260,6 +1350,564 @@
       if (section.step === 4) return renderYourTurn(section);
       return null;
     });
+  }
+
+  // --- practice quizzes (2026-12-13) ---------------------------------------
+  // Two quizzes wrap the lesson, both read from the same parsed article: one
+  // warm-up question above the body (the day's meme or keyword, asked in
+  // English) and the review questions under LEVEL UP (word meaning, blank,
+  // and the AAA order). Nothing here needs a CMS field, a sheet column or a
+  // server call, so every article already published draws them as soon as the
+  // snippet SHA moves. A day too thin to fill four choices draws nothing.
+
+  // Distractors keep the register of the answer: an everyday expression for a
+  // small-talk word, a trade term for a keyword, ordinary Korean meanings for
+  // the meaning quiz. The article's own other words are used first, so the
+  // options are about today's text rather than a random list.
+  var QUIZ_POOL = {
+    smallTalk: ['show up', 'drop by', 'settle in', 'tag along', 'hang out', 'stop by', 'come around', 'run into', 'turn out', 'head out', 'stay up', 'look around', 'come along', 'feel like it', 'get away', 'put up with'],
+    business: ['trade surplus', 'market share', 'cash flow', 'due diligence', 'bottom line', 'break even', 'red tape', 'supply chain', 'cost leadership', 'letter of credit', 'stakeholder', 'benchmark', 'quarterly earnings', 'risk exposure', 'trade deficit', 'working capital'],
+    meaning: ['어쩌다 그렇게 되다', '정신없이 바쁘다', '마음이 급해지다', '대충 넘어가다', '눈치를 보다', '기분이 좋아지다', '자리를 잡다', '일이 꼬이다', '약속을 미루다', '틈을 내다', '짐을 챙기다', '억울하다', '어색하다', '지나치게 하다', '빠듯하다', '되돌리다']
+  };
+  var ANSWER_ORDER = ['Answer', 'Add', 'Ask'];
+
+  /** Letters and digits only, so "End up" and "end  up." count as one option. */
+  function normText(value) {
+    return String(value == null ? '' : value).toLowerCase().replace(/[^0-9a-z\uAC00-\uD7A3]+/g, '');
+  }
+
+  function sameText(left, right) { return normText(left) === normText(right); }
+
+  /** FNV-1a: the same article always deals the same options, on every visit. */
+  function seedOf(text) {
+    var value = 2166136261;
+    var source = String(text || '');
+    for (var i = 0; i < source.length; i += 1) {
+      value ^= source.charCodeAt(i);
+      value = Math.imul(value, 16777619) >>> 0;
+    }
+    return value >>> 0;
+  }
+
+  function randomFrom(seed) {
+    var state = seed >>> 0;
+    return function () {
+      state = (state + 0x6d2b79f5) >>> 0;
+      var mix = Math.imul(state ^ (state >>> 15), 1 | state);
+      mix = (mix + Math.imul(mix ^ (mix >>> 7), 61 | mix)) ^ mix;
+      return ((mix ^ (mix >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffled(items, random) {
+    var out = (items || []).slice();
+    for (var i = out.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(random() * (i + 1));
+      var swap = out[i];
+      out[i] = out[j];
+      out[j] = swap;
+    }
+    return out;
+  }
+
+  /**
+   * The answer plus three options of the same register: up to two of the page's
+   * own other words, then the track's pool. Null when four cannot be filled.
+   */
+  function fourOptions(correct, pageItems, pool, seedText) {
+    var answer = String(correct == null ? '' : correct).trim();
+    if (!answer) return null;
+    var taken = {};
+    taken[normText(answer)] = true;
+    var random = randomFrom(seedOf(seedText));
+    var options = [answer];
+    function fill(candidate) {
+      var text = String(candidate == null ? '' : candidate).trim();
+      var key = normText(text);
+      if (!key || taken[key] || options.length >= 4) return;
+      taken[key] = true;
+      options.push(text);
+    }
+    shuffled(pageItems, random).forEach(function (item) {
+      if (options.length < 3) fill(item);
+    });
+    shuffled(pool, random).forEach(fill);
+    if (options.length < 4) return null;
+    return shuffled(options, random);
+  }
+
+  /**
+   * "[Small Talk] ○○ 와졌어 · 정신 차려 보니 와 있는 밈" -> the meme and its
+   * subtitle. The bracket is the track, so it is dropped first.
+   */
+  function titleTopic() {
+    var heading = document.querySelector('h1');
+    var text = heading ? clean(heading.textContent) : '';
+    var body = text.replace(/^\s*\[[^\]]*\]\s*/, '');
+    var parts = body.split(/\s*·\s*/);
+    return { main: (parts[0] || '').trim(), sub: parts.slice(1).join(' · ').trim() };
+  }
+
+  /** The one warm-up question: today's meme (small talk) or key word (business). */
+  function warmupItem(model) {
+    var business = model.track === 'business';
+    var pool = business ? QUIZ_POOL.business : QUIZ_POOL.smallTalk;
+    var topic = titleTopic();
+
+    if (business && model.keywords.length) {
+      var keyword = model.keywords[0];
+      if (!keyword.expression || !keyword.meaning) return null;
+      return {
+        label: '오늘의 키워드',
+        prompt: keyword.meaning,
+        sub: '',
+        question: '이 키워드, 영어로는 뭐라고 할까요?',
+        answer: keyword.expression,
+        answerKo: keyword.meaning,
+        page: model.keywords.slice(1).map(function (item) { return item.expression; }),
+        pool: pool,
+        foot: '본문 KEYWORD 1에서 드릴 문장 두 개로 다시 만나요.'
+      };
+    }
+
+    var word = model.words[0];
+    if (!word || !word.en) return null;
+    var isMeme = /밈/.test(topic.main) || /밈/.test(topic.sub);
+    var useTopic = isMeme && !!topic.main;
+    return {
+      label: useTopic ? '오늘의 밈' : '오늘의 표현',
+      prompt: useTopic ? topic.main : (word.ko || word.en),
+      sub: useTopic ? topic.sub : '',
+      question: useTopic ? '이 밈, 영어로는 뭐라고 할까요?' : '영어로는 뭐라고 할까요?',
+      answer: word.en,
+      answerKo: word.ko || '',
+      page: model.words.slice(1).map(function (item) { return item.en; }),
+      pool: pool,
+      foot: '본문 STEP 1에서 뜻과 함께 다시 만나요.'
+    };
+  }
+
+  function renderWarmup(model) {
+    var item = warmupItem(model);
+    if (!item) return null;
+    var options = fourOptions(item.answer, item.page, item.pool,
+      (currentSlug() || 'rmdt') + '|warmup|' + item.answer);
+    if (!options) return null;
+
+    var card = make('section', 'rmdt-warmup');
+    card.setAttribute('data-quiz', 'warmup');
+    var head = make('div', 'rmdt-warmup-head');
+    head.appendChild(make('span', 'rmdt-warmup-kicker', 'WARM-UP'));
+    head.appendChild(make('span', 'rmdt-warmup-note', '본문 전 30초'));
+    card.appendChild(head);
+    card.appendChild(make('p', 'rmdt-warmup-label', item.label));
+    card.appendChild(make('p', 'rmdt-warmup-topic', item.prompt));
+    if (item.sub) card.appendChild(make('p', 'rmdt-warmup-sub', item.sub));
+    card.appendChild(make('p', 'rmdt-warmup-ask', item.question));
+
+    var list = make('div', 'rmdt-options');
+    var feedback = make('p', 'rmdt-feedback');
+    feedback.setAttribute('aria-live', 'polite');
+    options.forEach(function (text) {
+      var button = make('button', 'rmdt-option', text);
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        if (card.classList.contains('is-answered')) return;
+        card.classList.add('is-answered');
+        var right = sameText(text, item.answer);
+        for (var i = 0; i < list.children.length; i += 1) {
+          if (sameText(list.children[i].textContent, item.answer)) list.children[i].classList.add('is-answer');
+        }
+        button.classList.add(right ? 'is-right' : 'is-wrong');
+        card.classList.add(right ? 'is-correct' : 'is-incorrect');
+        feedback.textContent = (right ? '정답이에요! ' : '아쉬워요, 정답은 ') + item.answer +
+          (item.answerKo ? ' · ' + item.answerKo : '');
+      });
+      list.appendChild(button);
+    });
+    card.appendChild(list);
+    card.appendChild(feedback);
+    card.appendChild(make('p', 'rmdt-warmup-foot', item.foot));
+    return card;
+  }
+
+  /** Three of the day's items, spread over the list, always in page order. */
+  function pickThree(items, seedText) {
+    var list = (items || []).slice();
+    if (list.length <= 3) return list;
+    var order = shuffled(list.map(function (item, index) { return index; }), randomFrom(seedOf(seedText + '|pick')))
+      .slice(0, 3)
+      .sort(function (left, right) { return left - right; });
+    return order.map(function (index) { return list[index]; });
+  }
+
+  /**
+   * 'end up' has to match 'ended up' inside the lesson's own sentence, so each
+   * word may take the regular endings the generator writes.
+   */
+  function expressionPattern(expression) {
+    var tokens = String(expression || '').trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return null;
+    var body = tokens.map(function (token) {
+      var word = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (/[a-z]$/i.test(word)) word += '(?:s|es|ed|d|ing)?';
+      return word;
+    }).join('\\s+');
+    try { return new RegExp('\\b' + body + '\\b', 'i'); } catch (error) { return null; }
+  }
+
+  /** The longest content word of a sentence, for a blank with no key word in it. */
+  function longestWord(text) {
+    var skip = { this: 1, that: 1, with: 1, have: 1, will: 1, your: 1, from: 1, they: 1, them: 1, than: 1, then: 1, what: 1, when: 1, where: 1, here: 1, there: 1, been: 1, were: 1, was: 1, are: 1, our: 1, into: 1, about: 1, would: 1, could: 1, should: 1, just: 1, very: 1, also: 1, keep: 1, does: 1 };
+    var found = String(text || '').match(/[A-Za-z][A-Za-z'-]{3,}/g) || [];
+    var best = '';
+    found.forEach(function (word) {
+      if (skip[word.toLowerCase()]) return;
+      if (word.length > best.length) best = word;
+    });
+    return best;
+  }
+
+  /**
+   * Part 2: one sentence per row with the day's expression cut out, its Korean
+   * beside it, and the expression offered among four English choices.
+   */
+  function blankItems(model, sentences, seedText) {
+    var items = [];
+    var used = {};
+    (sentences || []).forEach(function (sentence) {
+      if (items.length >= 3) return;
+      var en = String((sentence && sentence.en) || '').trim();
+      if (en.length < 14) return;
+      var phrase = sentence.expression && !used[normText(sentence.expression)] ? sentence.expression : '';
+      if (!phrase) {
+        for (var i = 0; i < model.words.length; i += 1) {
+          var word = model.words[i];
+          var test = expressionPattern(word.en);
+          if (!test || !test.test(en)) continue;
+          if (!phrase) phrase = word.en;
+          if (!used[normText(word.en)]) { phrase = word.en; break; }
+        }
+      }
+      var pattern = phrase ? expressionPattern(phrase) : null;
+      if (!pattern || !pattern.test(en)) {
+        phrase = longestWord(en);
+        pattern = phrase
+          ? new RegExp('\\b' + phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i')
+          : null;
+      }
+      if (!pattern) return;
+      var match = pattern.exec(en);
+      if (!match) return;
+      var pageWords = model.words.map(function (word) { return word.en; });
+      var options = fourOptions(phrase, pageWords, QUIZ_POOL[model.track === 'business' ? 'business' : 'smallTalk'],
+        seedText + '|blank|' + en);
+      if (!options) return;
+      items.push({
+        prompt: en.slice(0, match.index) + '________' + en.slice(match.index + match[0].length),
+        hint: sentence.ko || '',
+        answer: phrase,
+        options: options
+      });
+      if (model.words.some(function (word) { return sameText(word.en, phrase); })) used[normText(phrase)] = true;
+    });
+    return items;
+  }
+
+  /** Answer / Add / Ask, in that order, or nothing to reorder. */
+  function orderSteps(steps) {
+    var out = [];
+    ANSWER_ORDER.forEach(function (label) {
+      var found = (steps || []).filter(function (step) {
+        if (!step || !step.en) return false;
+        return label === 'Ask' ? /^ask/i.test(step.label || '') : sameText(step.label, label);
+      })[0];
+      if (found) out.push({ label: label, en: found.en, ko: found.ko || '' });
+    });
+    return out.length === 3 ? out : [];
+  }
+
+  /** Everything the two quizzes need, from one parsed article. */
+  function quizParts(model) {
+    var seed = (currentSlug() || 'rmdt') + '|' + (model.keywords && model.keywords.length
+      ? model.keywords[0].expression
+      : (model.words[0] && model.words[0].en) || '');
+    var parts = [];
+
+    var words = pickThree(model.words.filter(function (word) { return word.en && word.ko; }), seed);
+    if (words.length) {
+      var meanings = model.words.map(function (word) { return word.ko; }).filter(Boolean);
+      var questions = [];
+      words.forEach(function (word) {
+        var options = fourOptions(word.ko,
+          meanings.filter(function (ko) { return !sameText(ko, word.ko); }),
+          QUIZ_POOL.meaning, seed + '|meaning|' + word.en);
+        if (options) questions.push({ prompt: word.en, answer: word.ko, options: options });
+      });
+      if (questions.length) {
+        parts.push({ key: 'words', title: '단어 뜻', sub: model.wordLabel, kind: 'choice', questions: questions });
+      }
+    }
+
+    var sentences = model.sentences;
+    if (model.kind === 'news') {
+      // The same keywords as part 1, one drill sentence each, so the reader
+      // meets the word in the news card and then in a sentence of their own.
+      sentences = [];
+      words.forEach(function (word) {
+        var drill = (model.drills || []).filter(function (item) { return sameText(item.expression, word.en); })[0];
+        if (drill) sentences.push(drill);
+      });
+    }
+    var blanks = blankItems(model, sentences, seed);
+    if (blanks.length) {
+      parts.push({ key: 'blank', title: '빈칸 채우기', sub: model.blankLabel, kind: 'choice', questions: blanks });
+    }
+
+    // The AAA reorder is the small-talk card's shape; a business Message House
+    // keeps its own four labels and gets no reorder here.
+    if (model.track !== 'business') {
+      var order = orderSteps(model.aaa);
+      if (order.length) parts.push({ key: 'order', title: '문장 순서', sub: 'Answer → Add → Ask', kind: 'order', steps: order });
+    }
+
+    return { parts: parts, seed: seed };
+  }
+
+  function renderChoiceQuestion(question, settle) {
+    var box = make('div', 'rmdt-q');
+    var prompt = make('p', 'rmdt-q-prompt');
+    var pieces = String(question.prompt).split('________');
+    var blank = null;
+    if (pieces.length > 1) {
+      prompt.appendChild(document.createTextNode(pieces[0]));
+      for (var i = 1; i < pieces.length; i += 1) {
+        blank = make('span', 'rmdt-blank', '________');
+        prompt.appendChild(blank);
+        prompt.appendChild(document.createTextNode(pieces[i]));
+      }
+    } else {
+      prompt.textContent = question.prompt;
+    }
+    box.appendChild(prompt);
+    if (question.hint) box.appendChild(make('p', 'rmdt-q-hint', question.hint));
+
+    var list = make('div', 'rmdt-options');
+    var feedback = make('p', 'rmdt-feedback');
+    feedback.setAttribute('aria-live', 'polite');
+    var done = false;
+    question.options.forEach(function (text) {
+      var button = make('button', 'rmdt-option', text);
+      button.type = 'button';
+      button.addEventListener('click', function () {
+        if (done) return;
+        done = true;
+        var right = sameText(text, question.answer);
+        for (var i = 0; i < list.children.length; i += 1) {
+          if (sameText(list.children[i].textContent, question.answer)) list.children[i].classList.add('is-answer');
+        }
+        button.classList.add(right ? 'is-right' : 'is-wrong');
+        box.classList.add(right ? 'is-correct' : 'is-incorrect');
+        if (blank) {
+          blank.textContent = question.answer;
+          blank.classList.add('is-filled');
+        }
+        feedback.textContent = right ? '정답!' : '정답은 ' + question.answer;
+        settle(right);
+      });
+      list.appendChild(button);
+    });
+    box.appendChild(list);
+    box.appendChild(feedback);
+    return box;
+  }
+
+  /** Part 3: tap the three sentences into ① → ② → ③; tap a placed one to take it back. */
+  function renderOrderQuestion(steps, seedText, settle) {
+    var box = make('div', 'rmdt-q is-order');
+    box.appendChild(make('p', 'rmdt-q-hint', '세 문장을 Answer → Add → Ask 순서로 눌러 보세요. 놓은 카드를 다시 누르면 빠집니다.'));
+    var slots = make('div', 'rmdt-slots');
+    var pool = make('div', 'rmdt-order-pool');
+    var feedback = make('p', 'rmdt-feedback');
+    feedback.setAttribute('aria-live', 'polite');
+    var reset = make('button', 'rmdt-quiz-reset', '다시 풀기');
+    reset.type = 'button';
+    var solved = false;
+
+    var deal = shuffled([0, 1, 2], randomFrom(seedOf(seedText + '|order')));
+    if (deal.join(',') === '0,1,2') deal = [deal[1], deal[2], deal[0]];
+
+    function slotList() { return Array.prototype.slice.call(slots.children); }
+
+    function check() {
+      var filled = 0;
+      var right = 0;
+      var wrong = 0;
+      slotList().forEach(function (slot, index) {
+        slot.classList.remove('is-right', 'is-wrong');
+        if (!slot.classList.contains('is-filled')) return;
+        filled += 1;
+        if (Number(slot.getAttribute('data-filled')) === index) {
+          right += 1;
+          slot.classList.add('is-right');
+        } else {
+          wrong += 1;
+          slot.classList.add('is-wrong');
+        }
+      });
+      if (filled < 3) {
+        feedback.textContent = '';
+        return;
+      }
+      if (right === 3) {
+        solved = true;
+        box.classList.add('is-correct');
+        slotList().forEach(function (slot, index) {
+          slot.querySelector('.rmdt-slot-role').textContent = steps[index].label;
+        });
+        feedback.textContent = '정답! Answer → Add → Ask 순서예요.';
+        reset.hidden = true;
+        settle(true);
+        return;
+      }
+      feedback.textContent = wrong === 3
+        ? '아직 순서가 달라요. 카드를 눌러 빼고 다시 놓아 보세요.'
+        : (right ? right + '개는 제자리에 있어요. 나머지를 바꿔 보세요.' : '순서가 조금 달라요. 카드를 눌러 빼고 다시 놓아 보세요.');
+    }
+
+    function place(button) {
+      for (var i = 0; i < slots.children.length; i += 1) {
+        var slot = slots.children[i];
+        if (slot.classList.contains('is-filled')) continue;
+        slot.appendChild(button);
+        slot.classList.add('is-filled');
+        slot.setAttribute('data-filled', button.getAttribute('data-order'));
+        check();
+        return;
+      }
+    }
+
+    function takeBack(slot, button) {
+      if (solved) return;
+      pool.appendChild(button);
+      slot.classList.remove('is-filled', 'is-right', 'is-wrong');
+      slot.removeAttribute('data-filled');
+      slot.querySelector('.rmdt-slot-role').textContent = '';
+      check();
+    }
+
+    for (var s = 0; s < steps.length; s += 1) {
+      var slot = make('div', 'rmdt-slot');
+      slot.setAttribute('data-slot', String(s));
+      slot.appendChild(make('span', 'rmdt-slot-num', String(s + 1)));
+      slot.appendChild(make('span', 'rmdt-slot-role', ''));
+      slots.appendChild(slot);
+    }
+    box.appendChild(slots);
+    box.appendChild(pool);
+
+    deal.forEach(function (index) {
+      var step = steps[index];
+      var button = make('button', 'rmdt-order-card');
+      button.type = 'button';
+      button.setAttribute('data-order', String(index));
+      button.appendChild(make('span', 'rmdt-order-en', step.en));
+      if (step.ko) button.appendChild(make('span', 'rmdt-order-ko', step.ko));
+      button.addEventListener('click', function () {
+        if (solved) return;
+        var parent = button.parentNode;
+        if (parent && parent.classList && parent.classList.contains('rmdt-slot')) takeBack(parent, button);
+        else place(button);
+      });
+      pool.appendChild(button);
+    });
+
+    reset.addEventListener('click', function () {
+      slotList().forEach(function (slot) {
+        var button = slot.querySelector('.rmdt-order-card');
+        if (button) pool.appendChild(button);
+        slot.classList.remove('is-filled', 'is-right', 'is-wrong');
+        slot.removeAttribute('data-filled');
+        slot.querySelector('.rmdt-slot-role').textContent = '';
+      });
+      box.classList.remove('is-correct');
+      feedback.textContent = '';
+    });
+
+    box.appendChild(feedback);
+    box.appendChild(reset);
+    return box;
+  }
+
+  /** QUIZ · 오늘의 복습 퀴즈 — three parts under LEVEL UP, above the archive. */
+  function renderReview(model) {
+    var built = quizParts(model);
+    var parts = built.parts;
+    if (!parts.length) return null;
+
+    var card = make('section', 'rmdt-card is-quiz');
+    card.setAttribute('data-quiz', 'review');
+    var head = make('div', 'rmdt-head');
+    head.appendChild(make('span', 'rmdt-step', 'QUIZ'));
+    var names = make('div', 'rmdt-names');
+    names.appendChild(make('h3', 'rmdt-name', '오늘의 복습 퀴즈'));
+    names.appendChild(make('span', 'rmdt-sub', parts.length + '단계로 한 번 더'));
+    head.appendChild(names);
+    card.appendChild(head);
+    card.appendChild(make('p', 'rmdt-lead', '방금 읽은 단어와 문장을 그대로 다시 확인해요. 틀려도 괜찮으니 먼저 풀어 보세요.'));
+
+    var status = [];
+    var badge = make('span', 'rmdt-quiz-badge', '0/' + parts.length + ' 완료');
+    var hint = make('span', 'rmdt-quiz-hint', '');
+
+    function refresh() {
+      var done = 0;
+      status.forEach(function (item) {
+        if (item.total && item.answered >= item.total) done += 1;
+      });
+      badge.textContent = done + '/' + parts.length + ' 완료';
+      if (done === parts.length) {
+        badge.classList.add('is-done');
+        hint.textContent = '오늘 표현은 다 훑었어요.';
+      } else {
+        badge.classList.remove('is-done');
+        hint.textContent = '';
+      }
+    }
+
+    parts.forEach(function (part, index) {
+      var state = { total: part.kind === 'order' ? 1 : part.questions.length, answered: 0 };
+      status.push(state);
+
+      var box = make('div', 'rmdt-quiz-part');
+      box.setAttribute('data-part', part.key);
+      var partHead = make('div', 'rmdt-part-head');
+      partHead.appendChild(make('span', 'rmdt-part-num', String(index + 1)));
+      var partNames = make('div', 'rmdt-part-names');
+      partNames.appendChild(make('span', 'rmdt-part-title', part.title));
+      if (part.sub) partNames.appendChild(make('span', 'rmdt-part-sub', part.sub));
+      partHead.appendChild(partNames);
+      var count = make('span', 'rmdt-part-count', part.kind === 'order' ? '1문제' : '0/' + state.total);
+      partHead.appendChild(count);
+      box.appendChild(partHead);
+
+      var settle = function () {
+        state.answered += 1;
+        count.textContent = part.kind === 'order' ? '완료' : state.answered + '/' + state.total;
+        refresh();
+      };
+
+      if (part.kind === 'order') box.appendChild(renderOrderQuestion(part.steps, built.seed, settle));
+      else part.questions.forEach(function (question) { box.appendChild(renderChoiceQuestion(question, settle)); });
+      card.appendChild(box);
+    });
+
+    var foot = make('div', 'rmdt-quiz-foot');
+    foot.appendChild(badge);
+    foot.appendChild(hint);
+    card.appendChild(foot);
+    refresh();
+    return card;
   }
 
   // --- page wiring ---------------------------------------------------------
@@ -1324,5 +1972,14 @@
     humanTitle: humanTitle,
     pickPrevious: pickPrevious,
     parseSitemapLocs: parseSitemapLocs
+  };
+
+  // The quiz helpers, so the local DOM tests can read the option building
+  // without a published article (tests read them through .domtest).
+  window.__rmdtQuiz = {
+    seedOf: seedOf,
+    fourOptions: fourOptions,
+    expressionPattern: expressionPattern,
+    pickThree: pickThree
   };
 })();

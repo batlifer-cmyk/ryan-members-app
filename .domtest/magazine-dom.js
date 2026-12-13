@@ -393,6 +393,55 @@ function texts(root, selector) {
     if (article.querySelector('.rmdt-title-ko')) throw new Error('hero repeats the Korean title');
     if (article.querySelector('.rmdt-title-en').textContent.trim() !== 'Warm Coffee Morning') throw new Error('hero title');
   });
+  check('the warm-up asks the day\'s expression in English with four choices', () => {
+    const warm = doc.querySelector('#rmdt-root .rmdt-warmup');
+    if (!warm) throw new Error('no warm-up');
+    if (warm.querySelector('.rmdt-warmup-label').textContent.trim() !== '오늘의 표현') throw new Error('label');
+    if (warm.querySelector('.rmdt-warmup-topic').textContent.trim() !== '따뜻한 커피') throw new Error('topic');
+    const options = texts(warm, '.rmdt-option');
+    if (options.length !== 4) throw new Error('options: ' + options.length);
+    if (options.indexOf('warm coffee') === -1) throw new Error('answer missing: ' + options.join('|'));
+    const wrong = Array.from(warm.querySelectorAll('.rmdt-option')).filter((b) => b.textContent.trim() !== 'warm coffee')[0];
+    wrong.dispatchEvent(new five.window.MouseEvent('click', { bubbles: true }));
+    if (!wrong.classList.contains('is-wrong')) throw new Error('wrong not marked');
+    if (warm.querySelector('.rmdt-feedback').textContent.indexOf('warm coffee') === -1) throw new Error('no feedback');
+  });
+
+  check('the review quiz under LEVEL UP fills to 3/3 완료 when solved', () => {
+    const quiz = doc.querySelector('#rmdt-root .rmdt-card[data-quiz="review"]');
+    if (!quiz) throw new Error('no review quiz');
+    if (quiz.previousElementSibling.getAttribute('data-step') !== 'levelup' && quiz.previousElementSibling.classList.contains('rmdt-card') === false) {
+      throw new Error('not under the last lesson card');
+    }
+    const titles = texts(quiz, '.rmdt-part-title').join('|');
+    if (titles !== '단어 뜻|빈칸 채우기|문장 순서') throw new Error('parts: ' + titles);
+    const dash = quiz.querySelector('.rmdt-quiz-badge').textContent.trim();
+    if (dash !== '0/3 완료') throw new Error('badge: ' + dash);
+
+    const answers = { 'warm coffee': '따뜻한 커피', 'on my way to work': '출근길에', 'grab': '(음료를) 사서 들다' };
+    Array.from(quiz.querySelectorAll('[data-part="words"] .rmdt-q')).forEach((q) => {
+      const wanted = answers[q.querySelector('.rmdt-q-prompt').textContent.trim()];
+      const button = Array.from(q.querySelectorAll('.rmdt-option')).filter((b) => b.textContent.trim() === wanted)[0];
+      if (!button) throw new Error('no answer for ' + q.textContent);
+      button.dispatchEvent(new five.window.MouseEvent('click', { bubbles: true }));
+    });
+    Array.from(quiz.querySelectorAll('[data-part="blank"] .rmdt-q')).forEach((q) => {
+      const options = Array.from(q.querySelectorAll('.rmdt-option'));
+      const button = options.filter((b) => Object.keys(answers).indexOf(b.textContent.trim()) !== -1)[0];
+      if (!button) throw new Error('no word among ' + options.map((b) => b.textContent).join('|'));
+      button.dispatchEvent(new five.window.MouseEvent('click', { bubbles: true }));
+      if (!q.querySelector('.rmdt-blank').classList.contains('is-filled')) throw new Error('blank not filled');
+    });
+    const order = quiz.querySelector('[data-part="order"]');
+    [0, 1, 2].forEach(() => {
+      const next = Array.from(order.querySelectorAll('.rmdt-order-pool .rmdt-order-card'))
+        .sort((a, b) => Number(a.getAttribute('data-order')) - Number(b.getAttribute('data-order')))[0];
+      next.dispatchEvent(new five.window.MouseEvent('click', { bubbles: true }));
+    });
+    if (!order.querySelector('.rmdt-q').classList.contains('is-correct')) throw new Error('order not solved');
+    if (texts(order, '.rmdt-slot-role').join('|') !== 'Answer|Add|Ask') throw new Error('roles');
+    if (quiz.querySelector('.rmdt-quiz-badge').textContent.trim() !== '3/3 완료') throw new Error('badge end: ' + quiz.querySelector('.rmdt-quiz-badge').textContent);
+  });
   five.window.close();
 
   // --- a business card: step 5 is the Message House -------------------------
@@ -544,6 +593,18 @@ function texts(root, selector) {
     if (newsDoc.querySelector('.rmdt-card[data-step="1"]')) throw new Error('unexpected step 1');
     if (newsDoc.querySelector('.rmdt-snack')) throw new Error('unexpected snack block');
   });
+  check('a news card gets a keyword warm-up and two review parts, no AAA reorder', () => {
+    const warm = newsDoc.querySelector('#rmdt-root .rmdt-warmup');
+    if (!warm) throw new Error('no warm-up');
+    if (warm.querySelector('.rmdt-warmup-topic').textContent.trim() !== '금리를 동결하다') throw new Error('prompt: ' + warm.textContent);
+    if (texts(warm, '.rmdt-option').indexOf('hold rates steady') === -1) throw new Error('answer missing');
+    const quiz = newsDoc.querySelector('#rmdt-root .rmdt-card[data-quiz="review"]');
+    if (texts(quiz, '.rmdt-part-title').join('|') !== '단어 뜻|빈칸 채우기') throw new Error('parts: ' + texts(quiz, '.rmdt-part-title').join('|'));
+    const words = texts(quiz.querySelector('[data-part="words"]'), '.rmdt-q-prompt');
+    if (words.length !== 3) throw new Error('three of five keywords expected: ' + words.join('|'));
+    const answers = words.map((word) => quiz.querySelector('[data-part="blank"] .rmdt-q-hint'));
+    if (!answers.length) throw new Error('no blank rows');
+  });
   newsPage.window.close();
 
   // --- articles published before 2026-11-20 -------------------------------
@@ -598,10 +659,12 @@ function texts(root, selector) {
     if (articleText.indexOf('cdn.jsdelivr.net') !== -1) throw new Error('the address is printed as text');
   });
 
-  check('the hero picture sits under the three-line intro, before STEP 1', () => {
+  check('the hero picture sits under the intro and the warm-up, before STEP 1', () => {
     const hero = tlDoc.querySelector('.rmdt-hero');
     const order = Array.from(hero.children).map((el) => el.className);
-    if (order.join('|') !== 'rmdt-kicker|rmdt-title-en|rmdt-snack|rmdt-hero-figure') throw new Error('hero order: ' + order.join('|'));
+    // 2026-12-13: the warm-up question stands between the three-line intro and
+    // the illustration, so the reader answers one word before the lesson.
+    if (order.join('|') !== 'rmdt-kicker|rmdt-title-en|rmdt-snack|rmdt-warmup|rmdt-hero-figure') throw new Error('hero order: ' + order.join('|'));
     if (hero.nextElementSibling !== tlDoc.querySelector('.rmdt-card[data-step="1"]')) throw new Error('hero is not followed by STEP 1');
   });
 

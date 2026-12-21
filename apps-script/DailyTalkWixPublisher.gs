@@ -394,11 +394,29 @@ function dailyTalkCmsTrackLabel_(track) {
   return normalizeTrack(track) === RM_TRACKS.BUSINESS ? 'Business Talk' : 'Small Talk';
 }
 
-/** '[Small Talk] 점심 약속 잡기' — the title pattern the existing items use. */
+/**
+ * '[Small Talk] 억까 뜻·영어로 — 이유 없는 비난(Eok-kka)' — the search-first
+ * title (2026-12-22). A SMALL_TALK row carries its own `seoTitle` from the
+ * generator (already starting with the '뜻·영어로' / '영어로' phrase). A row
+ * without one (older or manually added) falls back to '<주제> 영어로 — <영어 제목>'
+ * so the search phrase still leads. BUSINESS keeps its '[Business Talk] 주제'.
+ */
 function buildDailyTalkCmsTitle_(item) {
   var value = item || {};
+  var label = dailyTalkCmsTrackLabel_(value.track);
   var topic = String(value.topicKo || value.topicEn || value.contentId || '').trim();
-  return '[' + dailyTalkCmsTrackLabel_(value.track) + '] ' + topic;
+  if (normalizeTrack(value.track) === RM_TRACKS.SMALL_TALK) {
+    var seoTitle = String(value.seoTitle || '')
+      .replace(/^\s*\[\s*(?:small|business)\s+talk\s*\]\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (seoTitle) return '[' + label + '] ' + seoTitle;
+    if (topic) {
+      var topicEn = String(value.topicEn || '').trim();
+      return '[' + label + '] ' + topic + ' 영어로' + (topicEn ? ' — ' + topicEn : '');
+    }
+  }
+  return '[' + label + '] ' + topic;
 }
 
 /** Chunks as a normalized [{en, ko}] array regardless of how the sheet holds them. */
@@ -455,7 +473,7 @@ function buildDailyTalkCmsData_(item, options) {
     snackKo: snackKo,
     // 2026-12-07 SEO/GEO: the item page's Wix SEO pattern cannot use date or
     // non-text fields, so the three values it renders are written here as text.
-    seoDescription: buildDailyTalkSeoDescription_({ topicKo: value.topicKo, topicEn: value.topicEn, snackKo: snackKo, snackEn: snackEn }),
+    seoDescription: buildDailyTalkSeoDescription_({ topicKo: value.topicKo, topicEn: value.topicEn, snackKo: snackKo, snackEn: snackEn, seoDescription: value.seoDescription }),
     heroImageUrl: resolveDailyTalkHeroImageUrl_(value),
     publishedIso: publishDateKey,
     chunksJson: JSON.stringify(chunks),
@@ -916,6 +934,15 @@ var RM_DAILY_TALK_SOCIAL_IMAGE = 'https://static.wixstatic.com/media/5c0f47_2830
 
 function buildDailyTalkSeoDescription_(item) {
   var value = item || {};
+  // 2026-12-22: a SMALL_TALK row carries its own search-first description
+  // (the Korean meaning and the English expression) from the generator. It is
+  // written to the CMS as-is; only the length is guarded.
+  var given = String(value.seoDescription || '').replace(/\s+/g, ' ').trim();
+  if (given) {
+    return given.length > RM_DAILY_TALK_SEO_DESCRIPTION_MAX
+      ? trimDailyTalkSeoText_(given, RM_DAILY_TALK_SEO_DESCRIPTION_MAX)
+      : given;
+  }
   var topic = String(value.topicKo || value.topicEn || '').trim();
   var lines = String(value.snackKo || value.snackEn || '')
     .split(/\r?\n/)
@@ -1376,6 +1403,9 @@ function readQueueRows_(sheet) {
       topicKo: cell_(row, headerMap, 'TOPIC_KO'),
       snackEn: cell_(row, headerMap, 'SNACK_EN'),
       snackKo: cell_(row, headerMap, 'SNACK_KO'),
+      // 2026-12-22: search-first title and meta description from the generator.
+      seoTitle: String(cell_(row, headerMap, 'SEO_TITLE') || '').trim(),
+      seoDescription: String(cell_(row, headerMap, 'SEO_DESCRIPTION') || '').trim(),
       chunksJson: cell_(row, headerMap, 'CHUNKS_JSON'),
       wordOrderJson: cell_(row, headerMap, 'WORD_ORDER_JSON'),
       structureJson: cell_(row, headerMap, 'STRUCTURE_JSON'),

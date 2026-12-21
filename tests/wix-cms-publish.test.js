@@ -423,8 +423,14 @@ describe('Daily Talk CMS payload', () => {
     assert.equal(buildDailyTalkCmsData_({ chunksJson: '' }).chunksJson, '[]');
   });
 
-  test('title follows the existing "[Small Talk] 주제" pattern', () => {
-    assert.equal(buildDailyTalkCmsData_(ITEM).title, '[Small Talk] 따뜻한 커피 아침');
+  test('a small-talk title leads with the search phrase: seoTitle when present, else <주제> 영어로', () => {
+    assert.equal(buildDailyTalkCmsData_(ITEM).title, '[Small Talk] 따뜻한 커피 아침 영어로 — Warm Coffee Morning');
+    assert.equal(
+      buildDailyTalkCmsData_(Object.assign({}, ITEM, { seoTitle: '억까 뜻·영어로 — 이유 없는 비난(Eok-kka)' })).title,
+      '[Small Talk] 억까 뜻·영어로 — 이유 없는 비난(Eok-kka)');
+    assert.equal(
+      buildDailyTalkCmsData_(Object.assign({}, ITEM, { seoTitle: '[Small Talk] 억까 뜻·영어로 — 이유 없는 비난' })).title,
+      '[Small Talk] 억까 뜻·영어로 — 이유 없는 비난', 'a duplicated track prefix is stripped');
     assert.equal(buildDailyTalkCmsData_(BUSINESS_ITEM).title, '[Business Talk] 하루 더 필요한 상황');
   });
 
@@ -1149,6 +1155,21 @@ describe('Daily Talk CMS data — SEO/GEO fields', () => {
   test('a row without a snack still gets a usable description', () => {
     const fallback = buildDailyTalkCmsData_(Object.assign({}, ITEM, { snackKo: '', snackEn: '' })).seoDescription;
     assert.includes(fallback, RM_DAILY_TALK_SEO_DESCRIPTION_FALLBACK);
+  });
+
+  test('a generated search-first description is written to the CMS as-is, only length-guarded', () => {
+    const desc = '"억까"는 "억지 까기"를 줄인 말로, 이유 없이 깎아내리는 거예요. 영어로는 "hate for no reason"이라고 해요.';
+    const data = buildDailyTalkCmsData_(Object.assign({}, ITEM, { seoDescription: desc }));
+    assert.equal(data.seoDescription, desc);
+    assert.ok(data.seoDescription.indexOf('라이언멤버스 Ryan Daily Talk') === -1, 'no brand tail is added to a generated description');
+
+    const tooLong = buildDailyTalkCmsData_(Object.assign({}, ITEM, { seoDescription: '가'.repeat(300) })).seoDescription;
+    assert.ok(tooLong.length <= RM_DAILY_TALK_SEO_DESCRIPTION_MAX);
+  });
+
+  test('the queue has SEO_TITLE and SEO_DESCRIPTION columns the publisher reads', () => {
+    assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'SEO_TITLE');
+    assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'SEO_DESCRIPTION');
   });
 
   test('heroImageUrl carries the row illustration and falls back to the brand image', () => {

@@ -336,6 +336,23 @@ STEP 5 아래에 한 카드로 붙고, 없으면 예전과 완전히 같은 글�
 * (2026-12-11) 헤드라인·드릴 10문장에도 **뜻 먼저** 규칙을 건다: 한국어 요약을 단어 대 단어로 옮긴 영어,
   한국어 단어로 만든 조어, 뉴스에 필요 없는 시간어(`today`·`now`)를 쓰지 않고, 반환 전에 영어만으로 다시 읽는다.
 
+### SEO 제목·메타 설명 — 검색어 앞세움 (2026-12-22)
+
+검색자는 `억까 뜻`, `테토 영어로`처럼 **뜻·영어로**로 찾는데, 글 제목이 `[Small Talk] 주제`라서
+노출은 되고도 클릭이 없었다(최근 28일 노출 319·클릭 0). 그래서 SMALL_TALK 카드가 자기 SEO 제목과
+메타 설명을 함께 만들고, 퍼블리셔가 그 값을 CMS `title`·`seoDescription`에 그대로 쓰도록 바꿨다.
+
+| 항목 | 값 |
+| --- | --- |
+| 생성기 필드 | `seoTitle`, `seoDescription` — AAA 스몰톡 스키마의 **필수** 필드 |
+| 시트 컬럼 | `SEO_TITLE`, `SEO_DESCRIPTION` (`STEP_HEADERS`, `ensureQueueHeaderColumns_`가 자동 추가) |
+| 제목 형식 | `seoTitle` 앞에 `[Small Talk] `를 붙여 CMS `title`로: `[Small Talk] 억까 뜻·영어로 — 이유 없는 비난(Eok-kka)` |
+| 설명 형식 | 첫 문장이 뜻 + 실제 영어 표현: `"억까"는 \"억지 까기\"를 줄인 말로… 영어로는 \"hate for no reason\"이라고 해요.` (한 줄, 155자 이내) |
+| 검증 | `validateDailyTalkSeoFields_` — `뜻·영어로`/`영어로`가 제목에 있어야 하고, `[Small Talk]` 머리말·마침표로 끝나면 실패, 설명은 한글·영문이 모두 있어야 함 |
+| 퍼블리셔 | `buildDailyTalkCmsTitle_`가 `seoTitle`이 있으면 그대로 쓰고, 없으면 `[Small Talk] {topicKo} 영어로 — {topicEn}`로 대신한다. `buildDailyTalkSeoDescription_`는 `seoDescription`이 있으면 그대로 쓰고, 없으면 예전처럼 topic+snack로 만든다 |
+| BUSINESS | 뉴스 브리핑이라 이 필드를 만들지 않는다 — 제목은 `[Business Talk] 주제` 그대로, 설명은 topic+뉴스 요약+브랜드 꼬리 |
+| 기존 62편 | 2026-12-22 Wix CMS 백필: 스몰톡 46편 제목·설명 재작성, 비즈니스 16편의 빈/짧은 seoDescription 보충. `slug`(URL)은 손대지 않음 |
+
 ### Wix CMS(`RyanDailyTalkContent`) 대응 — 게시 경로
 
 Daily Talk 글은 Wix 블로그가 아니라 CMS 컬렉션 `RyanDailyTalkContent`에 있고

@@ -214,6 +214,9 @@ const LIGHT_FESTIVAL_LEVEL_UP = {
 const SAMPLE = {
   topicEn: 'Warm Coffee Morning',
   topicKo: '따뜻한 커피 아침',
+  // 2026-12-22: search-first CMS title and meta description.
+  seoTitle: '따뜻한 커피 아침 영어로 — warm coffee / grab',
+  seoDescription: '"warm coffee"는 따뜻한 커피, "on my way to work"는 출근길에라는 뜻이에요. 출근길에 마시는 커피를 세 문장으로 말해 봅니다.',
   snackEn: 'You walk to work on a cold morning and stop for a coffee. Today you say what you drink on the way.',
   snackKo: '추운 아침에 걸어서 출근하다가 커피를 사요. 오늘은 출근길에 무엇을 마시는지 말해 봅니다.',
   words: [
@@ -268,6 +271,8 @@ const LIVES_QUESTION = 'What do you like about where you live?';
 const QUESTION_BODY = {
   topicEn: 'Why I Like My Town',
   topicKo: '우리 동네가 좋은 이유',
+  seoTitle: '우리 동네가 좋은 이유 영어로 — close to the beach',
+  seoDescription: '"close to the beach"는 바닷가와 가까운, "quiet"은 조용한이라는 뜻이에요. 사는 곳의 좋은 점을 세 문장으로 말해 봅니다.',
   snackEn: 'At a café, someone asks: "' + LIVES_QUESTION + '" Here is how to answer naturally with Answer, Add and Ask.',
   snackKo: '카페에서 누군가 "사는 곳에서 어떤 점이 좋아요?"라고 묻습니다. Answer, Add, Ask로 자연스럽게 답하는 법을 배웁니다.',
   words: [
@@ -616,11 +621,11 @@ describe('buildContentPrompt', () => {
 });
 
 describe('buildDailyTalkContentSchema', () => {
-  test('is strict and requires exactly the five-step fields plus LEVEL UP', () => {
+  test('is strict and requires exactly the five-step fields plus LEVEL UP and SEO', () => {
     const schema = buildDailyTalkContentSchema();
     assert.equal(schema.additionalProperties, false);
     assert.deepEqual(schema.required,
-      ['topicEn', 'topicKo', 'snackEn', 'snackKo', 'words', 'sentences', 'aaa', 'levelUp']);
+      ['topicEn', 'topicKo', 'snackEn', 'snackKo', 'words', 'sentences', 'aaa', 'levelUp', 'seoTitle', 'seoDescription']);
     assert.equal(schema.properties.words.minItems, 3);
     assert.equal(schema.properties.words.maxItems, 3);
     assert.deepEqual(schema.properties.words.items.required, ['en', 'ko']);
@@ -1114,6 +1119,61 @@ describe('validateGeneratedContent', () => {
       })
     }), {});
     assert.deepEqual(validateGeneratedContent(rephrased), { ok: true, errors: [] });
+  });
+});
+
+describe('Daily Talk SEO fields — search-first title & meta description (2026-12-22)', () => {
+  function content(overrides) {
+    return normalizeGeneratedContent(Object.assign({}, SAMPLE, overrides), { track: 'SMALL_TALK', level: 'BASIC' });
+  }
+
+  test('a complete small-talk card passes with its seoTitle and seoDescription', () => {
+    assert.deepEqual(validateGeneratedContent(content({})), { ok: true, errors: [] });
+  });
+
+  test('the title must carry 뜻·영어로 (or 영어로) and no track prefix or trailing period', () => {
+    const noKeyword = content({ seoTitle: '따뜻한 커피 아침 — warm coffee' });
+    assert.ok(validateGeneratedContent(noKeyword).errors.some((error) => error.field === 'seoTitle'));
+
+    const prefixed = content({ seoTitle: '[Small Talk] 따뜻한 커피 아침 영어로 — warm coffee' });
+    assert.ok(validateGeneratedContent(prefixed).errors.some((error) => error.field === 'seoTitle'));
+
+    const period = content({ seoTitle: '따뜻한 커피 아침 영어로 — warm coffee.' });
+    assert.ok(validateGeneratedContent(period).errors.some((error) => error.field === 'seoTitle'));
+  });
+
+  test('the description needs Korean meanings and a real English expression on one line', () => {
+    const noEnglish = content({ seoDescription: '따뜻한 커피를 세 문장으로 말해 봅니다. 오늘의 영어 표현을 연습해요.' });
+    assert.ok(validateGeneratedContent(noEnglish).errors.some((error) => error.field === 'seoDescription'));
+
+    const tooLong = content({ seoDescription: '영어로 "warm coffee"는 따뜻한 커피예요. ' + '가'.repeat(170) });
+    assert.ok(validateGeneratedContent(tooLong).errors.some((error) => error.field === 'seoDescription'));
+
+    const twoLines = Object.assign({}, content({}), { seoDescription: '"warm coffee"는 따뜻한 커피예요.\n출근길에 마시는 커피를 말해 봅니다.' });
+    assert.ok(validateGeneratedContent(twoLines).errors.some((error) => error.field === 'seoDescription'));
+
+    const missing = content({ seoDescription: '' });
+    assert.ok(validateGeneratedContent(missing).errors.some((error) => error.field === 'seoDescription'));
+  });
+
+  test('the prompt asks for the search-first title and the meaning-first description', () => {
+    const prompt = buildContentPrompt('SMALL_TALK', {});
+    assert.includes(prompt.user, '- seoTitle: the search-first Korean title for Google and Naver');
+    assert.includes(prompt.user, '뜻·영어로');
+    assert.includes(prompt.user, '- seoDescription: the meta description shown under that title in search results');
+    assert.includes(prompt.user, 'The FIRST sentence gives the Korean meaning and the actual English expression in double quotes');
+    // BUSINESS cards do not get the small-talk SEO fields.
+    assert.excludes(buildContentPrompt('BUSINESS', { news: NEWS_CANDIDATES }).user, 'seoTitle');
+  });
+
+  test('the queue row stores SEO_TITLE and SEO_DESCRIPTION in their columns', () => {
+    const headerMap = { CONTENT_ID: 1, TOPIC_KO: 2, SEO_TITLE: 30, SEO_DESCRIPTION: 31 };
+    const row = buildQueueRowValues(headerMap, normalizeGeneratedContent(SAMPLE, { track: 'SMALL_TALK' }), {});
+    assert.equal(row[1], SAMPLE.topicKo);
+    assert.equal(row[29], SAMPLE.seoTitle);
+    assert.equal(row[30], SAMPLE.seoDescription);
+    assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'SEO_TITLE');
+    assert.includes(RM_DAILY_TALK_GEN.STEP_HEADERS, 'SEO_DESCRIPTION');
   });
 });
 

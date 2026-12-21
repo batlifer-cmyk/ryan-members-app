@@ -100,7 +100,9 @@ var RM_DAILY_TALK_GEN = Object.freeze({
   PUBLISH_HEADERS: ['WIX_CONTENT_URL', 'WIX_POST_ID', 'WIX_PUBLISHED_AT', 'KAKAO_LINK_SENT_AT'],
   // The Ryan Members lesson columns. These columns are added to an existing
   // 콘텐츠대기열 by ensureQueueHeaderColumns_ and read by the Wix publisher.
-  STEP_HEADERS: ['WORD_ORDER_JSON', 'STRUCTURE_JSON', 'SUBSTITUTIONS_JSON', 'LEVEL_UP_JSON', 'HERO_IMAGE_URL'],
+  // 2026-12-22: SEO_TITLE / SEO_DESCRIPTION hold the LLM's search-first title
+  // and meta description for SMALL_TALK cards (the publisher prefers them).
+  STEP_HEADERS: ['WORD_ORDER_JSON', 'STRUCTURE_JSON', 'SUBSTITUTIONS_JSON', 'LEVEL_UP_JSON', 'HERO_IMAGE_URL', 'SEO_TITLE', 'SEO_DESCRIPTION'],
   TEXT_FIELDS: ['topicEn', 'topicKo', 'snackEn', 'snackKo'],
   // The fields every card has; step 5 adds `aaa` (small talk) or
   // `messageHouse` (business) — see dailyTalkContentFields().
@@ -1049,10 +1051,11 @@ function dailyTalkContentFields(structureType) {
   if (structureType === 'NEWS_DRILLS') return ['topicEn', 'topicKo', 'news', 'keywords'];
   var step5 = structureType === 'MESSAGE_HOUSE' ? 'messageHouse' : 'aaa';
   var fields = RM_DAILY_TALK_GEN.CONTENT_FIELDS.concat([step5]);
-  // A SMALL_TALK card also carries its 중급 LEVEL UP section (2026-11-30).
-  // A business card does not: NEWS_DRILLS and the old MESSAGE_HOUSE keep the
-  // fields they always had.
-  return step5 === 'aaa' ? fields.concat(['levelUp']) : fields;
+  // A SMALL_TALK card also carries its 중급 LEVEL UP section (2026-11-30) and
+  // its search-first SEO title / meta description (2026-12-22). A business
+  // card does not: NEWS_DRILLS and the old MESSAGE_HOUSE keep the fields they
+  // always had.
+  return step5 === 'aaa' ? fields.concat(['levelUp', 'seoTitle', 'seoDescription']) : fields;
 }
 
 /**
@@ -1203,6 +1206,9 @@ function buildDailyTalkContentSchema(structureType) {
         ask: pair
       }
     };
+    // 2026-12-22: search-first title and meta description (prompt rules below).
+    properties.seoTitle = { type: 'string' };
+    properties.seoDescription = { type: 'string' };
     // LEVEL UP · 중급 MESSAGE HOUSE — the same answer at OPIc length. Small talk
     // only; the JSON is stored in LEVEL_UP_JSON and rendered under STEP 5.
     properties.levelUp = {
@@ -1398,6 +1404,19 @@ function buildSmallTalkPrompt_(options) {
     '- topicEn: a short catchy English title, 2-6 words, naming what today\'s question is about (no ending period). A light wink is',
     '  welcome ("Summer and I Have History"), but no wordplay that needs explaining.',
     '- topicKo: the same title in natural Korean (no English parentheses).',
+    '- seoTitle: the search-first Korean title for Google and Naver, WITHOUT the "[Small Talk] " prefix (the publisher adds it), no quotes,',
+    '  no ending period, 12-40 Korean characters. Put the search phrase first: a learner who does not know today\'s words would type it into Google.',
+    '  When today\'s card teaches a Korean word, slang or expression people look up, use "<표현> 뜻·영어로 — <짧은 한국어 뜻/설명>"',
+    '  (e.g. "억까 뜻·영어로 — 이유 없는 비난", "테토 vs 에겐 뜻·영어로 — 성향 표현", "야르·아자스 뜻·영어로 — Big W / Preciate it").',
+    '  When the card is about a situation or a question, use "<상황> 영어로 — <핵심 영어 표현>"',
+    '  (e.g. "추운 날씨 대화 영어로 — cold weather", "점심 약속 잡기 영어로 — grab lunch").',
+    '  The exact string "뜻·영어로" or "영어로" must appear near the front, and the part after the dash is a real English word or expression from today\'s card.',
+    '- seoDescription: the meta description shown under that title in search results — ONE line, no newline, 70-150 characters, no brand name.',
+    '  The FIRST sentence gives the Korean meaning and the actual English expression in double quotes:',
+    '  e.g. "억까"는 이유 없는 비난이에요. 영어로는 "hate for no reason"이라고 해요. — start with the Korean term in double quotes, then its meaning, then the English expression in double quotes.',
+    '  For a situation card: "추운 날씨 대화" — "It\'s freezing this morning."은 "오늘 아침 정말 춥네요"라는 뜻이에요.',
+    '  Then one short sentence on what the learner practices today (e.g. "카페에서 주문할 때 바로 쓰는 세 문장을 익혀 봅니다.").',
+    '  Never open with a question, never open with "오늘은", and no emoji.',
     '- snackEn: 2 sentences (max 40 words) in this shape: Someone asks: "<today\'s question>" Here is how to answer naturally with Answer, Add and Ask.',
     '  Add where the learner is when it fits (at a workshop / at a café), and copy today\'s question exactly as given, inside double quotation marks.',
     '- snackKo: a faithful, natural Korean translation of snackEn, including the question.',
@@ -1740,6 +1759,8 @@ function normalizeGeneratedContent(parsed, context) {
     topicKo: cleanText_(raw.topicKo),
     snackEn: cleanText_(raw.snackEn),
     snackKo: cleanText_(raw.snackKo),
+    seoTitle: normalizeDailyTalkSeoText_(raw.seoTitle),
+    seoDescription: normalizeDailyTalkSeoText_(raw.seoDescription),
     words: (Array.isArray(raw.words) ? raw.words : []).map(function (word) {
       return normalizeDailyTalkPair_(word);
     }),
@@ -2034,6 +2055,12 @@ function dailyTalkSentencesShareWord_(left, right) {
   });
 }
 
+function normalizeDailyTalkSeoText_(value) {
+  // The SEO description opens with the Korean term in double quotes ("억까"는 ...),
+  // so unlike cleanText_ this keeps leading quotes and only collapses whitespace.
+  return String(value === null || value === undefined ? '' : value).replace(/\s+/g, ' ').trim();
+}
+
 /** Field-level validation; returns {ok, errors:[{field, message}]}. */
 function validateGeneratedContent(content) {
   var value = content || {};
@@ -2067,11 +2094,47 @@ function validateGeneratedContent(content) {
   } else {
     validateDailyTalkAaa_(value.aaa, fail);
     validateDailyTalkLevelUp_(value.levelUp, fail);
+    validateDailyTalkSeoFields_(value, fail);
   }
   validateDailyTalkStepLinks_(value, fail);
   validateDailyTalkQuestionLink_(value, fail);
 
   return { ok: errors.length === 0, errors: errors };
+}
+
+/**
+ * 2026-12-22: the SMALL_TALK card carries its search-first title and meta
+ * description so the Wix publisher writes them to the CMS when the card is
+ * published. The title leads with "뜻·영어로" (or "영어로" for a situation
+ * card) and the description opens with the Korean meaning plus the English
+ * expression — matching what learners type into Google and Naver.
+ */
+function validateDailyTalkSeoFields_(value, fail) {
+  var content = value || {};
+  var seoTitle = String(content.seoTitle || '').trim();
+  var seoDescription = String(content.seoDescription || '').trim();
+
+  if (!seoTitle) {
+    fail('seoTitle', '비어 있습니다.');
+  } else {
+    if (!RM_HANGUL_PATTERN.test(seoTitle)) fail('seoTitle', '한글 필드에 한글이 없습니다.');
+    if (seoTitle.length > 70) fail('seoTitle', '제목이 너무 깁니다.');
+    if (seoTitle.indexOf('뜻·영어로') === -1 && seoTitle.indexOf('영어로') === -1) {
+      fail('seoTitle', '"뜻·영어로" 또는 "영어로" 검색어가 앞부분에 있어야 합니다.');
+    }
+    if (/^\s*\[/.test(seoTitle)) fail('seoTitle', '[Small Talk] 머리말은 넣지 않습니다.');
+    if (/\.\s*$/.test(seoTitle)) fail('seoTitle', '끝에 마침표를 찍지 않습니다.');
+    if (seoTitle.indexOf('\n') !== -1) fail('seoTitle', '한 줄이어야 합니다.');
+  }
+
+  if (!seoDescription) {
+    fail('seoDescription', '비어 있습니다.');
+  } else {
+    if (!RM_HANGUL_PATTERN.test(seoDescription)) fail('seoDescription', '한글 필드에 한글이 없습니다.');
+    if (!RM_LATIN_PATTERN.test(seoDescription)) fail('seoDescription', '실제 영어 표현이 없습니다.');
+    if (seoDescription.length > 160) fail('seoDescription', '메타 설명이 너무 깁니다.');
+    if (seoDescription.indexOf('\n') !== -1) fail('seoDescription', '한 줄이어야 합니다.');
+  }
 }
 
 /** The structure type a content object carries; AAA when it is unset. */
@@ -2719,6 +2782,8 @@ function buildQueueRowValues(headerMap, content, meta) {
   put('TOPIC_KO', value.topicKo || '');
   put('SNACK_EN', value.snackEn || '');
   put('SNACK_KO', value.snackKo || '');
+  put('SEO_TITLE', value.seoTitle || '');
+  put('SEO_DESCRIPTION', value.seoDescription || '');
 
   if (dailyTalkStructureTypeOf_(value) === 'NEWS_DRILLS') {
     var news = value.news || {};

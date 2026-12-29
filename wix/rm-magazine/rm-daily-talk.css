@@ -404,6 +404,153 @@
   border-color: #e2d6da;
 }
 
+/* --- AAA dialogue audio (2026-12-30) ------------------------------------ */
+/* The recording under STEP 5, drawn only when daily-talk/audio/{slug}.mp3
+   exists. Keeps the STEP 5 rose tone so the two cards read as one block. */
+#rmdt-root .rmdt-card.is-audio {
+  --rmdt-tone: #7a2f4a;
+  --rmdt-tint: #f7e9ee;
+  border-color: #ecdfe2;
+}
+#rmdt-root .rmdt-audio-el { display: none; }
+#rmdt-root .rmdt-audio-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+#rmdt-root .rmdt-audio-play {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 86px;
+  padding: 10px 14px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rmdt-tone);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#rmdt-root .rmdt-audio-play-icon {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+}
+#rmdt-root .rmdt-audio-play-label {
+  color: #ffffff;
+  white-space: nowrap;
+}
+#rmdt-root .rmdt-audio-mid {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#rmdt-root .rmdt-audio-range {
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--rmdt-tone);
+  cursor: pointer;
+}
+#rmdt-root .rmdt-audio-time {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #8b948d;
+  font-variant-numeric: tabular-nums;
+}
+#rmdt-root .rmdt-audio-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+#rmdt-root .rmdt-audio-speeds {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#rmdt-root .rmdt-audio-speed-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8b948d;
+}
+#rmdt-root .rmdt-audio-speed {
+  padding: 6px 10px 5px;
+  border-radius: 999px;
+  border: 1px solid #e6d6dc;
+  background: #ffffff;
+  color: var(--rmdt-tone);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#rmdt-root .rmdt-audio-speed.is-on {
+  background: var(--rmdt-tint);
+  border-color: var(--rmdt-tone);
+}
+#rmdt-root .rmdt-audio-script-btn {
+  padding: 6px 2px 5px;
+  border: 0;
+  background: transparent;
+  color: var(--rmdt-tone);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#rmdt-root .rmdt-audio-script {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: #fbfaf6;
+  border: 1px solid #efeade;
+}
+#rmdt-root .rmdt-audio-script[hidden] { display: none; }
+#rmdt-root .rmdt-audio-line {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-audio-who {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rmdt-tone);
+}
+#rmdt-root .rmdt-audio-line[data-who="mike"] .rmdt-audio-who { color: #1c5a78; }
+#rmdt-root .rmdt-audio-line[data-who="emma"] .rmdt-audio-who { color: #7a2f4a; }
+#rmdt-root .rmdt-audio-script-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--rmdt-muted);
+}
+
 /* --- LEVEL UP section (2026-11-30 onward) -------------------------------- */
 /* The same topic said longer, for students past the three-sentence answer.
    A card of its own so a beginner can stop at STEP 5 without missing anything. */

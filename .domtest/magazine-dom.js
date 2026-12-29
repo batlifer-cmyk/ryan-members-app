@@ -239,7 +239,8 @@ function articleHtml(item) {
   return data.contentHtml.split('<br>').join('\n');
 }
 
-function renderPage(item, title) {
+function renderPage(item, title, options) {
+  const opts = options || {};
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (error) => {
     if (!/Not implemented/.test(String(error))) console.error('jsdom', error.message);
@@ -249,8 +250,10 @@ function renderPage(item, title) {
     '<main class="page"><div class="wixui-rich-text"><h1>' + title + '</h1></div>' +
     '<div class="wixui-rich-content-viewer"><div class="rich">' + articleHtml(item) + '</div></div></main>' +
     '</body></html>',
-    { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://www.ryanmembers.com/rm-magazine/test', virtualConsole }
+    { runScripts: 'outside-only', pretendToBeVisual: true, url: opts.url || 'https://www.ryanmembers.com/rm-magazine/test', virtualConsole }
   );
+  if (opts.fetch) dom.window.fetch = opts.fetch;
+  if (opts.beforeScript) opts.beforeScript(dom.window);
   dom.window.eval(RENDERER);
   return dom;
 }
@@ -686,6 +689,94 @@ function texts(root, selector) {
     if (d.querySelector('.rmdt-hero-figure')) throw new Error('unexpected empty figure');
   });
   noHero.window.close();
+
+  // --- 2026-12-30: AAA dialogue audio card ---------------------------------
+  const AUDIO_SLUG = 'small-talk-2026-12-29-resolution-vs-first-sunrise';
+  const AUDIO_BASE = 'https://cdn.jsdelivr.net/gh/batlifer-cmyk/ryan-members-app@claude/daily-talk-go-live/daily-talk/audio/' + AUDIO_SLUG;
+  const AUDIO_SCRIPT = 'Mike: Do you make a New Year\'s resolution?\n' +
+    'Emma: <laugh> I make one every year. <short pause> This year I\'m going to the beach. How do you usually ring in the new year?\n' +
+    'Mike: Oh, nice! I usually just stay up for the countdown.\n';
+  const audioItem = Object.assign({}, FIVE_STEP_ITEM, {
+    contentId: 'SMALL_TALK-20261229-resolution-vs-first-sunrise',
+    sendDate: '2026-12-29'
+  });
+  const okAudioFetch = (url, init) => {
+    if (url === AUDIO_BASE + '.mp3' && init && init.method === 'HEAD') return Promise.resolve({ ok: true, status: 200 });
+    if (url === AUDIO_BASE + '.txt') return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(AUDIO_SCRIPT) });
+    return Promise.resolve({ ok: false, status: 404 });
+  };
+  const audioPage = renderPage(audioItem, '[Small Talk] 새해 결심 vs 해돋이', {
+    url: 'https://www.ryanmembers.com/rm-magazine/' + AUDIO_SLUG,
+    fetch: okAudioFetch,
+    beforeScript: (win) => {
+      win.HTMLMediaElement.prototype.play = function () { this.dispatchEvent(new win.Event('play')); return Promise.resolve(); };
+      win.HTMLMediaElement.prototype.pause = function () { this.dispatchEvent(new win.Event('pause')); };
+    }
+  });
+  await wait(600);
+  const audioDoc = audioPage.window.document;
+
+  check('the AAA audio card sits right under STEP 5 when the recording exists', () => {
+    const step5 = audioDoc.querySelector('#rmdt-root .rmdt-card[data-step="5"]');
+    const card = audioDoc.querySelector('#rmdt-root .rmdt-card.is-audio');
+    if (!card) throw new Error('no audio card');
+    if (step5.nextElementSibling !== card) throw new Error('audio is not directly after STEP 5');
+    if (!/대화로 듣기 \(AAA\)/.test(card.textContent)) throw new Error('title: ' + card.textContent.slice(0, 40));
+    if (!card.querySelector('.rmdt-audio-range')) throw new Error('no progress bar');
+    if (!card.querySelector('.rmdt-audio-speed[data-rate="0.8"]') || !card.querySelector('.rmdt-audio-speed[data-rate="1"]')) throw new Error('no speed buttons');
+    if (card.querySelector('.rmdt-audio-el').getAttribute('src') !== AUDIO_BASE + '.mp3') throw new Error('src');
+  });
+
+  check('the audio player toggles play, speed and the speaker script', () => {
+    const card = audioDoc.querySelector('#rmdt-root .rmdt-card.is-audio');
+    const play = card.querySelector('.rmdt-audio-play');
+    play.click();
+    if (play.textContent.indexOf('일시정지') === -1) throw new Error('play did not switch to pause: ' + play.textContent);
+    const slow = card.querySelector('.rmdt-audio-speed[data-rate="0.8"]');
+    slow.click();
+    if (slow.getAttribute('aria-pressed') !== 'true') throw new Error('0.8x not selected');
+    if (card.querySelector('.rmdt-audio-el').playbackRate !== 0.8) throw new Error('playbackRate: ' + card.querySelector('.rmdt-audio-el').playbackRate);
+    if (card.querySelector('.rmdt-audio-speed[data-rate="1"]').getAttribute('aria-pressed') !== 'false') throw new Error('1.0x still selected');
+  });
+
+  const scriptButton = audioDoc.querySelector('.rmdt-audio-script-btn');
+  scriptButton.click();
+  await wait(50);
+  check('화자 대본 보기 opens the speaker script without stage marks', () => {
+    const card = audioDoc.querySelector('#rmdt-root .rmdt-card.is-audio');
+    const panel = card.querySelector('.rmdt-audio-script');
+    if (panel.hidden) throw new Error('script panel still hidden');
+    if (scriptButton.getAttribute('aria-expanded') !== 'true') throw new Error('aria-expanded');
+    if (scriptButton.textContent !== '화자 대본 접기') throw new Error('button: ' + scriptButton.textContent);
+    const lines = panel.querySelectorAll('.rmdt-audio-line');
+    if (lines.length !== 3) throw new Error('lines: ' + lines.length);
+    const text = panel.textContent;
+    if (text.indexOf('<laugh>') !== -1 || text.indexOf('<short pause>') !== -1) throw new Error('stage marks shown');
+    if (lines[1].getAttribute('data-who') !== 'emma') throw new Error('speaker: ' + lines[1].getAttribute('data-who'));
+    scriptButton.click();
+    if (!panel.hidden) throw new Error('script did not close');
+  });
+  audioPage.window.close();
+
+  const noAudio = renderPage(audioItem, '[Small Talk] 새해 결심 vs 해돋이', {
+    url: 'https://www.ryanmembers.com/rm-magazine/' + AUDIO_SLUG,
+    fetch: () => Promise.resolve({ ok: false, status: 404 })
+  });
+  await wait(600);
+  check('a small talk without a recording draws no audio card', () => {
+    if (noAudio.window.document.querySelector('.rmdt-card.is-audio')) throw new Error('unexpected audio card');
+  });
+  noAudio.window.close();
+
+  const houseAudio = renderPage(BUSINESS_MESSAGE_HOUSE_ITEM, '[Business Talk] 하루 더 필요한 상황', {
+    url: 'https://www.ryanmembers.com/rm-magazine/' + AUDIO_SLUG,
+    fetch: okAudioFetch
+  });
+  await wait(600);
+  check('a Message House business card draws no audio card even on a small-talk slug', () => {
+    if (houseAudio.window.document.querySelector('.rmdt-card.is-audio')) throw new Error('unexpected audio card');
+  });
+  houseAudio.window.close();
 
   const failed = results.filter((row) => row[0] === 'FAIL');
   results.forEach((row) => console.log(row[0] + '  ' + row[1]));

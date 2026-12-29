@@ -80,6 +80,18 @@
     tailorUrl: 'https://www.ryanmembers.com/rmtailor-psy',
     limit: 3
   };
+  // The AAA dialogue recording (2026-12-30): one mp3 per small-talk day at
+  // daily-talk/audio/{slug}.mp3, with its speaker script beside it as a .txt.
+  // The page script itself stays pinned to a commit, while the recording is
+  // read from the branch so a new morning's file appears without moving the
+  // snippet SHA. A day without the file simply draws no player.
+  var AUDIO = {
+    base: 'https://cdn.jsdelivr.net/gh/batlifer-cmyk/ryan-members-app@claude/daily-talk-go-live/daily-talk/audio/',
+    slug: /^small-talk-\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/i,
+    rates: [0.8, 1.0]
+  };
+  var audioProbe = {};
+
   var STAGE_LABELS = {
     'Answer': '한 문장으로 먼저 답하기',
     'Add': '이유나 정보를 한두 문장 더하기',
@@ -558,6 +570,231 @@
     });
     card.appendChild(list);
     return card;
+  }
+
+  // --- AAA dialogue audio (2026-12-30) -------------------------------------
+
+  function audioUrlFor(slug, ext) {
+    return AUDIO.base + slug + ext;
+  }
+
+  /** Probe {slug}.mp3 once per page; only a real file earns a player. */
+  function probeAudio(slug, done) {
+    var entry = audioProbe[slug];
+    if (entry && entry.state !== 'pending') { done(entry.state === 'yes'); return; }
+    if (entry) { entry.waiters.push(done); return; }
+    entry = audioProbe[slug] = { state: 'pending', waiters: [done] };
+    if (typeof window.fetch !== 'function') { settleAudio(slug, false); return; }
+    try {
+      window.fetch(audioUrlFor(slug, '.mp3'), { method: 'HEAD', cache: 'no-store' })
+        .then(function (response) { return !!(response && response.ok); })
+        .catch(function () { return false; })
+        .then(function (ok) { settleAudio(slug, ok); });
+    } catch (error) {
+      settleAudio(slug, false);
+    }
+  }
+
+  function settleAudio(slug, ok) {
+    var entry = audioProbe[slug];
+    if (!entry) return;
+    entry.state = ok ? 'yes' : 'no';
+    var waiters = entry.waiters;
+    entry.waiters = [];
+    for (var i = 0; i < waiters.length; i += 1) {
+      try { waiters[i](ok); } catch (error) { /* one page render failing must not stop the next */ }
+    }
+  }
+
+  /** "0:22" — a clock label for the progress row. */
+  function audioClock(seconds) {
+    if (!isFinite(seconds) || seconds < 0) seconds = 0;
+    var total = Math.floor(seconds);
+    var minutes = Math.floor(total / 60);
+    var rest = total % 60;
+    return minutes + ':' + (rest < 10 ? '0' : '') + rest;
+  }
+
+  /** Speaker lines of the script file: '<name>: <words>' with stage marks removed. */
+  function parseAudioScript(text) {
+    var lines = [];
+    String(text || '').split(/\r?\n/).forEach(function (raw) {
+      var line = String(raw || '').trim();
+      if (!line) return;
+      var match = /^([A-Za-z][A-Za-z .'-]{0,19}):\s*(.*)$/.exec(line);
+      var who = match ? match[1] : '';
+      var said = String(match ? match[2] : line).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (said) lines.push({ who: who, said: said });
+    });
+    return lines;
+  }
+
+  /** The card under STEP 5: play/pause, progress, speed, and the speaker script. */
+  function renderAudioCard(slug) {
+    var card = make('section', 'rmdt-card is-audio');
+    card.setAttribute('data-audio', '1');
+    var head = make('div', 'rmdt-head');
+    head.appendChild(make('span', 'rmdt-step', 'AUDIO'));
+    var names = make('div', 'rmdt-names');
+    names.appendChild(make('h3', 'rmdt-name', '🎧 대화로 듣기 (AAA)'));
+    names.appendChild(make('span', 'rmdt-sub', 'Mike · Emma 두 목소리로 듣는 오늘의 대화'));
+    head.appendChild(names);
+    card.appendChild(head);
+
+    var audio = make('audio', 'rmdt-audio-el');
+    audio.setAttribute('preload', 'metadata');
+    audio.setAttribute('src', audioUrlFor(slug, '.mp3'));
+    audio.hidden = true;
+    card.appendChild(audio);
+
+    var top = make('div', 'rmdt-audio-top');
+    var play = make('button', 'rmdt-audio-play');
+    play.type = 'button';
+    var playIcon = make('span', 'rmdt-audio-play-icon', '▶');
+    var playLabel = make('span', 'rmdt-audio-play-label', '재생');
+    play.appendChild(playIcon);
+    play.appendChild(playLabel);
+    play.setAttribute('aria-label', '대화 재생');
+
+    var mid = make('div', 'rmdt-audio-mid');
+    var range = make('input', 'rmdt-audio-range');
+    range.type = 'range';
+    range.min = '0';
+    range.max = '1000';
+    range.step = '1';
+    range.value = '0';
+    range.setAttribute('aria-label', '재생 위치');
+    var clock = make('div', 'rmdt-audio-time', '0:00 / 0:00');
+    mid.appendChild(range);
+    mid.appendChild(clock);
+    top.appendChild(play);
+    top.appendChild(mid);
+    card.appendChild(top);
+
+    var bottom = make('div', 'rmdt-audio-bottom');
+    var speeds = make('div', 'rmdt-audio-speeds');
+    speeds.appendChild(make('span', 'rmdt-audio-speed-label', '속도'));
+    var speedButtons = [];
+    AUDIO.rates.forEach(function (rate) {
+      var button = make('button', 'rmdt-audio-speed', rate.toFixed(1) + 'x');
+      button.type = 'button';
+      button.setAttribute('data-rate', String(rate));
+      button.setAttribute('aria-label', '재생 속도 ' + rate + '배');
+      button.setAttribute('aria-pressed', rate === 1 ? 'true' : 'false');
+      if (rate === 1) button.classList.add('is-on');
+      button.addEventListener('click', function () {
+        try { audio.playbackRate = rate; } catch (error) { /* older players keep their rate */ }
+        speedButtons.forEach(function (other) {
+          var on = other === button;
+          if (on) other.classList.add('is-on'); else other.classList.remove('is-on');
+          other.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+      speedButtons.push(button);
+      speeds.appendChild(button);
+    });
+    bottom.appendChild(speeds);
+
+    var scriptButton = make('button', 'rmdt-audio-script-btn', '화자 대본 보기');
+    scriptButton.type = 'button';
+    scriptButton.setAttribute('aria-expanded', 'false');
+    bottom.appendChild(scriptButton);
+    card.appendChild(bottom);
+
+    var scriptPanel = make('div', 'rmdt-audio-script');
+    scriptPanel.hidden = true;
+    card.appendChild(scriptPanel);
+
+    function showPlaying(playing) {
+      playIcon.textContent = playing ? '❚❚' : '▶';
+      playLabel.textContent = playing ? '일시정지' : '재생';
+      play.setAttribute('aria-label', playing ? '대화 일시정지' : '대화 재생');
+      card.classList.toggle('is-playing', playing);
+    }
+
+    function paintClock() {
+      var duration = audio.duration;
+      var known = isFinite(duration) && duration > 0;
+      clock.textContent = audioClock(audio.currentTime) + ' / ' + (known ? audioClock(duration) : '0:00');
+      if (known && document.activeElement !== range) {
+        range.value = String(Math.round((audio.currentTime / duration) * 1000));
+      }
+    }
+
+    play.addEventListener('click', function () {
+      if (audio.paused) {
+        var attempt = audio.play();
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(function () { showPlaying(false); });
+      } else {
+        audio.pause();
+      }
+    });
+    range.addEventListener('input', function () {
+      var duration = audio.duration;
+      if (isFinite(duration) && duration > 0) {
+        audio.currentTime = duration * (Number(range.value) / 1000);
+        paintClock();
+      }
+    });
+    audio.addEventListener('loadedmetadata', paintClock);
+    audio.addEventListener('durationchange', paintClock);
+    audio.addEventListener('timeupdate', paintClock);
+    audio.addEventListener('play', function () { showPlaying(true); });
+    audio.addEventListener('pause', function () { showPlaying(false); });
+    audio.addEventListener('ended', function () { showPlaying(false); paintClock(); });
+
+    var scriptLoaded = false;
+    function loadScript() {
+      if (scriptLoaded) return;
+      scriptLoaded = true;
+      if (typeof window.fetch !== 'function') { showScriptNote(); return; }
+      try {
+        window.fetch(audioUrlFor(slug, '.txt'))
+          .then(function (response) { return response && response.ok ? response.text() : ''; })
+          .catch(function () { return ''; })
+          .then(function (text) {
+            var lines = parseAudioScript(text);
+            if (!lines.length) { showScriptNote(); return; }
+            scriptPanel.innerHTML = '';
+            lines.forEach(function (line) {
+              var row = make('p', 'rmdt-audio-line');
+              if (line.who) row.setAttribute('data-who', line.who.toLowerCase());
+              if (line.who) row.appendChild(make('span', 'rmdt-audio-who', line.who));
+              row.appendChild(make('span', 'rmdt-audio-said', line.said));
+              scriptPanel.appendChild(row);
+            });
+          });
+      } catch (error) {
+        showScriptNote();
+      }
+    }
+    function showScriptNote() {
+      scriptPanel.innerHTML = '';
+      scriptPanel.appendChild(make('p', 'rmdt-audio-script-note', '대본을 불러오지 못했어요. 잠시 뒤 다시 열어 보세요.'));
+    }
+    scriptButton.addEventListener('click', function () {
+      var open = scriptPanel.hidden;
+      scriptPanel.hidden = !open;
+      scriptButton.textContent = open ? '화자 대본 접기' : '화자 대본 보기';
+      scriptButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) loadScript();
+    });
+
+    return card;
+  }
+
+  /** Put the player right under the STEP 5 card, only when today's file exists. */
+  function mountAudio(article, step5Card) {
+    var slug = currentSlug();
+    if (!AUDIO.slug.test(slug)) return;
+    probeAudio(slug, function (ok) {
+      if (!ok) return;
+      if (!article.parentNode || !step5Card.parentNode) return;
+      if (article.querySelector('[data-audio]')) return;
+      try {
+        article.insertBefore(renderAudioCard(slug), step5Card.nextSibling);
+      } catch (error) { /* the page keeps the lesson without the player */ }
+    });
   }
 
   // --- LEVEL UP section (2026-11-30 onward) --------------------------------
@@ -1231,6 +1468,17 @@
     if (hero.titleEn || hero.titleKo || hero.snackEn) article.appendChild(renderHero(hero, warmup));
     else if (warmup) article.appendChild(warmup);
     cards.forEach(function (card) { if (card) article.appendChild(card); });
+
+    // 2026-12-30: the AAA dialogue recording sits right under STEP 5 on a
+    // small-talk day that has one. The file is probed first, so older days and
+    // business cards (Message House) draw no player.
+    for (var ci = 0; ci < cards.length; ci += 1) {
+      var cardNode = cards[ci];
+      if (cardNode && cardNode.getAttribute('data-step') === '5' && !cardNode.classList.contains('is-message-house')) {
+        mountAudio(article, cardNode);
+        break;
+      }
+    }
 
     // LEVEL UP sits under STEP 5 (2026-11-30); a day without one adds nothing.
     if (levelUpSection) {

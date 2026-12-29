@@ -9,8 +9,8 @@ Wix CMS 컬렉션 `RyanDailyTalkContent`의 `contentRich`(리치 텍스트)를 �
 
 | 파일 | 역할 |
 | --- | --- |
-| `rm-daily-talk.css` | 기사 카드·타이포·간격, 상단 3줄 AAA·일러스트, 본문 전 워밍업 퀴즈와 하단 복습 퀴즈, 하단 CTA 카드, 하단 여백, 플로팅 수수료 계산기 버튼 크기 조정 |
-| `rm-daily-talk.js` | 리치 텍스트를 비즈니스 뉴스 카드·5단계·옛 4단계·LEVEL UP으로 파싱해 카드로 재구성, 워밍업 1문제와 복습 퀴즈(단어 뜻·빈칸·AAA 순서) 생성, `contentId`/`slug` 노출 숨김, 상단 일러스트 주소줄을 그림으로 올리고, 글 맨 아래 Daily Talk CTA 삽입 |
+| `rm-daily-talk.css` | 기사 카드·타이포·간격, 상단 3줄 AAA·일러스트, 문장 빌더·어순 힌트, 먼저/다시 듣기 카드, 본문 전 워밍업 퀴즈와 하단 복습 퀴즈, 하단 CTA 카드, 하단 여백, 플로팅 수수료 계산기 버튼 크기 조정 |
+| `rm-daily-talk.js` | 리치 텍스트를 비즈니스 뉴스 카드·스몰톡 3단계(SENTENCE BUILDER)·Message House 5단계·옛 4단계·LEVEL UP으로 파싱해 카드로 재구성, 워밍업 1문제와 복습 퀴즈(단어 뜻·빈칸·AAA 순서) 생성, `contentId`/`slug` 노출 숨김, 상단 일러스트 주소줄을 그림으로 올리고, 글 맨 아래 Daily Talk CTA 삽입 |
 
 동작 원리:
 
@@ -112,16 +112,17 @@ Wix CMS 컬렉션 `RyanDailyTalkContent`의 `contentRich`(리치 텍스트)를 �
 
 | 파일 | 스니펫 | SHA |
 | --- | --- | --- |
-| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 5단계 + Message House + LEVEL UP + 3줄 AAA·일러스트 + 대화 음성 카드 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `3fa9b72affde6280ca581cae5867cd748d28180b` |
-| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 대화 음성 카드 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `3fa9b72affde6280ca581cae5867cd748d28180b` |
+| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 스몰톡 3단계(SENTENCE BUILDER) + Message House 5단계 + LEVEL UP + 3줄 AAA·일러스트 + 먼저/다시 듣기 카드 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `6b634374982434fd3a7a7e182a5846d51d1913e1` |
+| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 먼저/다시 듣기 카드 + 문장 빌더·어순 힌트 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `6b634374982434fd3a7a7e182a5846d51d1913e1` |
 
-직전 라이브 SHA(2026-12-13~12-29)는 `b6b93b8bdd5b27fb381dd7c99cd4156f027a422c`이고, 그 전
-SHA(2026-12-06)는 `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715`이다.
+직전 라이브 SHA(2026-12-30 00:56, 대화 음성 카드)는 `3fa9b72affde6280ca581cae5867cd748d28180b`, 그 전(2026-12-13~12-29)은
+`b6b93b8bdd5b27fb381dd7c99cd4156f027a422c`, 그 전(2026-12-06)은 `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715`이다.
 
-2026-12-30 대화 음성 카드가 들어간 커밋은 `3fa9b72affde6280ca581cae5867cd748d28180b`
-(`claude/daily-talk-go-live`)이고, 두 스니펫의 SHA를 이 커밋으로 바꿔 실제 라이브에서 재생·0.8x·
-화자 대본까지 확인했다. 그 뒤의 커밋은 문서뿐이며, 음성 mp3는 스니펫 SHA가 아니라 브랜치를
-읽으므로 새 날의 음성을 올려도 스니펫을 다시 바꾸지 않는다.
+2026-12-30 학습 동선 개편이 들어간 커밋은 `6b634374982434fd3a7a7e182a5846d51d1913e1`(`claude/daily-talk-go-live`;
+그 직전 코드 커밋 `ca65a9e`는 어순 힌트 탭 영역만 넓힌 CSS 수정)이고, 두 스니펫의 SHA를 이 커밋으로 바꿔
+실제 라이브(12/29 스몰톡)에서 ① `LISTEN 1 · 먼저 들어보기` ② `STEP 1 → 2 SENTENCE BUILDER → 3 AAA IN ACTION`
+③ `LISTEN 2 · 다시 들어보기 (AAA)`, 어순 힌트 펼침, `0.8x`, 화자 대본, 한쪽 재생 시 다른 쪽 자동 일시정지까지
+확인했다. 음성 mp3는 스니펫 SHA가 아니라 브랜치를 읽으므로 새 날의 음성을 올려도 스니펫을 다시 바꾸지 않는다.
 
 스니펫 이름(`RM Daily Talk · 기사 4단계 카드`)은 2026-11-20 5단계 개편, 2026-11-21 비즈니스
 Message House 개편, 같은 날 비즈니스 뉴스 카드 개편 뒤에도 바꾸지 않고 SHA만 올렸습니다. 이 스니펫 하나가

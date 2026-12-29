@@ -542,6 +542,10 @@
   }
 
   var WH_START = /^\s*(what|where|when|why|who|whom|whose|which|how)\b/i;
+  // A WH question whose question word is the subject ("What's one thing you're
+  // proud of?" = 스스로 잘했다 싶은 거 있어요?): the 누가 piece itself is the
+  // question word, so it leads when no separate question-word chip exists.
+  var WH_SUBJECT_START = /^\s*(what'?s|what\s+(?:is|are|was|were)|who'?s|who\s+(?:is|are)|whose|which\b[^?]*\b(?:is|are|was|were))\b/i;
   // For a WH-question, which piece carries the question word (의문사) that
   // English puts first: the role to look for and the Korean word forms it can
   // take. who/whose prefer a 누구 text over the plain 누가 subject.
@@ -593,6 +597,9 @@
         if (hit === -1) {
           for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) { hit = i; break; } }
         }
+      }
+      if (hit === -1 && WH_SUBJECT_START.test(String(english || '').trim())) {
+        for (i = 0; i < pieces.length; i += 1) { if (pieces[i].role === '누가') { hit = i; break; } }
       }
       if (hit > 0) return movePieceToFront(pieces, hit);
       if (hit === 0) return pieces.slice();

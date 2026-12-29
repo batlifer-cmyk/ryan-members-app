@@ -130,6 +130,18 @@ const YESNO_QUESTION_ITEM = withThirdRow({
   en: 'Do you like cold weather?'
 });
 
+// 12/28: "What's one thing you're proud of this year?" has no separate question
+// word chip — the 누가 piece (스스로 잘했다 싶은 거) is the question word.
+const WH_SUBJECT_QUESTION_ITEM = withThirdRow({
+  ko: '올해 스스로 제일 잘했다 싶은 거 있어요?',
+  order: [
+    { role: '한다', text: '있어요' },
+    { role: '누가', text: '스스로 제일 잘했다 싶은 거' },
+    { role: '언제', text: '올해' }
+  ],
+  en: "What's one thing you're proud of this year?"
+});
+
 /** A business card: same five steps, step 5 is a Message House. */
 const BUSINESS_MESSAGE_HOUSE_ITEM = {
   contentId: 'BUSINESS-20261121-one-more-day',
@@ -478,6 +490,17 @@ function texts(root, selector) {
     if (pieces !== '좋아하세요/당신은/추운 날씨를') throw new Error('pieces: ' + pieces);
   });
   yesNoPage.window.close();
+
+  const whSubjectPage = renderPage(WH_SUBJECT_QUESTION_ITEM, '[Small Talk] 올해 잘한 것');
+  await wait(600);
+  check('a What\'s question whose subject is the question word leads with 누가, then 한다', () => {
+    const row = whSubjectPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
+    const roles = texts(row, '.rmdt-chip-role').join('/');
+    if (roles !== '누가/한다/언제') throw new Error('roles: ' + roles);
+    const pieces = texts(row, '.rmdt-chip-text').join('/');
+    if (pieces !== '스스로 제일 잘했다 싶은 거/있어요/올해') throw new Error('pieces: ' + pieces);
+  });
+  whSubjectPage.window.close();
 
   check('step 3 is AAA IN ACTION with the picked sentence and Answer / Add / Ask badges', () => {
     const card = doc.querySelector('.rmdt-card[data-step="3"]');

@@ -53,12 +53,12 @@
     5: { name: 'AAA IN ACTION', ko: '실제 대화 3문장' }
   };
   // 2026-12-30: the small-talk five-step article now reads as three steps —
-  // STEP 1 KEY WORDS → STEP 2 SENTENCE BUILDER (each Korean sentence with its
-  // English sentence right below it; the old word-order chips are folded into
-  // an "어순 힌트 보기" hint) → STEP 3 AAA IN ACTION. The old STEP 2 KOREAN
-  // SENTENCES / STEP 3 ENGLISH WORD ORDER / STEP 4 ENGLISH SENTENCES cards are
-  // no longer drawn for small talk; the business Message House card keeps the
-  // five-step shape and its STEP_INFO labels.
+  // STEP 1 KEY WORDS → STEP 2 SENTENCE BUILDER (each block shows the
+  // word-order Korean chips always visible, with the English sentence right
+  // below them) → STEP 3 AAA IN ACTION. The old STEP 2 KOREAN SENTENCES /
+  // STEP 3 ENGLISH WORD ORDER / STEP 4 ENGLISH SENTENCES cards are no longer
+  // drawn for small talk; the business Message House card keeps the five-step
+  // shape and its STEP_INFO labels.
   var BUILDER_INFO = { name: 'SENTENCE BUILDER', ko: '한국어 문장 → 바로 아래 영어 문장' };
   var AAA_INFO = { name: 'AAA IN ACTION', ko: '실제 대화 3문장' };
   // STEP 5 for a business card: the same card slot, a different structure.
@@ -541,7 +541,68 @@
     return card;
   }
 
-  /** The role chips of one word-order row (the old STEP 3 card; a hint since 2026-12-30). */
+  var WH_START = /^\s*(what|where|when|why|who|whom|whose|which|how)\b/i;
+  // For a WH-question, which piece carries the question word (의문사) that
+  // English puts first: the role to look for and the Korean word forms it can
+  // take. who/whose prefer a 누구 text over the plain 누가 subject.
+  var WH_CHIP_RULES = {
+    what: { role: '무엇을', text: /(뭐|무엇|무슨|어느|몇|얼마)/ },
+    which: { role: '무엇을', text: /(어느|뭐|무엇|무슨|몇)/ },
+    how: { role: '어떻게', text: /(어떻게|뭐|무슨|얼마)/ },
+    where: { role: '어디서', text: /(어디)/ },
+    when: { role: '언제', text: /(언제)/ },
+    why: { role: '어떻게', text: /(왜)/ },
+    who: { role: '누가', text: /(누구|누가|뉘)/, textFirst: true },
+    whom: { role: '누가', text: /(누구|누가|뉘)/, textFirst: true },
+    whose: { role: '누가', text: /(누구|누가|뉘)/, textFirst: true }
+  };
+
+  function isQuestionSentence(korean, english) {
+    return /[?？]\s*$/.test(String(english || '').trim()) || /[?？]\s*$/.test(String(korean || '').trim());
+  }
+
+  function movePieceToFront(pieces, at) {
+    if (at <= 0) return pieces.slice();
+    return [pieces[at]].concat(pieces.slice(0, at), pieces.slice(at + 1));
+  }
+
+  /**
+   * English question order for ③ (2026-12-30). The published CMS text lists a
+   * question's pieces as 한다 → 누가 ("한다: 보내요 / 누가: 그쪽은 / 무엇을: 새해를
+   * / 어떻게: 뭐 하면서"), but English asks a question word first: "How do you
+   * usually ring in the new year?" reads 어떻게(뭐 하면서) → 한다 → 누가 → 무엇을.
+   * The card reorders the pieces it already has and never touches a statement.
+   *   - WH-question (What/Where/When/Why/Who/How/Which): the question-word piece leads.
+   *   - Yes/No question (Do/Are/Have/Can/Will ...): the verb (한다) leads.
+   */
+  function questionOrderPieces(pieces, korean, english) {
+    if (!pieces || pieces.length < 2) return pieces ? pieces.slice() : [];
+    if (!isQuestionSentence(korean, english)) return pieces.slice();
+    var wh = WH_START.exec(String(english || '').trim());
+    if (wh) {
+      var rule = WH_CHIP_RULES[wh[1].toLowerCase()];
+      var hit = -1;
+      var i;
+      if (rule) {
+        if (rule.textFirst) {
+          for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) { hit = i; break; } }
+        }
+        if (hit === -1) {
+          for (i = 0; i < pieces.length; i += 1) { if (pieces[i].role === rule.role) { hit = i; break; } }
+        }
+        if (hit === -1) {
+          for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) { hit = i; break; } }
+        }
+      }
+      if (hit > 0) return movePieceToFront(pieces, hit);
+      if (hit === 0) return pieces.slice();
+    }
+    var does = -1;
+    for (var d = 0; d < pieces.length; d += 1) { if (pieces[d].role === '한다') { does = d; break; } }
+    return does > 0 ? movePieceToFront(pieces, does) : pieces.slice();
+  }
+
+  /** The role chips of one word-order row (STEP 2 builder, and the business Message House card). */
   function renderChips(row) {
     var chips = make('div', 'rmdt-chips');
     row.pieces.forEach(function (piece, pieceIndex) {
@@ -574,11 +635,11 @@
   }
 
   /**
-   * STEP 2 — SENTENCE BUILDER (2026-12-30): one block per sentence, the Korean
-   * sentence on top and its English translation right below it, under the
-   * same mark. The old STEP 3 word-order line ("누가: 나는 / 한다: …") is no
-   * longer shown as its own card; it sits inside the block as a folded
-   * “어순 힌트 보기” so the awkward Korean line never leads the reading.
+   * STEP 2 — SENTENCE BUILDER (2026-12-30, updated 05:05): one block per
+   * sentence. The natural Korean sentence stays as a small muted reference
+   * line; right under it the English word-order Korean chips are ALWAYS
+   * shown (never folded behind “어순 힌트 보기”), and the English sentence sits
+   * directly below the chips — repeated for ① ② ③.
    */
   function renderBuilder(five) {
     var koreanBy = {};
@@ -607,13 +668,13 @@
       item.appendChild(markBadge(index));
       var body = make('div', 'rmdt-builder-body');
       if (korean) body.appendChild(make('p', 'rmdt-builder-ko', korean.text));
-      if (english) body.appendChild(make('p', 'rmdt-builder-en', english.text));
       if (order && order.pieces.length) {
-        var hint = make('details', 'rmdt-order-hint');
-        hint.appendChild(make('summary', 'rmdt-order-summary', '어순 힌트 보기'));
-        hint.appendChild(renderChips(order));
-        body.appendChild(hint);
+        var pieces = questionOrderPieces(order.pieces, korean && korean.text, english && english.text);
+        var chips = renderChips({ pieces: pieces });
+        chips.classList.add('rmdt-builder-chips');
+        body.appendChild(chips);
       }
+      if (english) body.appendChild(make('p', 'rmdt-builder-en', english.text));
       item.appendChild(body);
       list.appendChild(item);
     });

@@ -442,14 +442,19 @@ describe('buildContentPrompt', () => {
 
   test('asks the ③ question in question order while ①② keep statement order', () => {
     const prompt = buildContentPrompt('SMALL_TALK', {});
-    // The user's 2026-11-22 correction: a question does not read 누가 → 한다.
-    assert.includes(prompt.user, '③ is the question back to the other person, and English asks a question 한다 before 누가');
-    assert.includes(prompt.user, '무엇을 · 어디서 · 언제 · 어떻게 → 한다 → 누가 → 나머지.');
+    // 2026-12-30 05:05: a WH-question opens with the question word first.
+    assert.includes(prompt.user, 'A WH-question (What / Where / When / Why / Who / How / Which) ALWAYS opens with the piece that holds the question word');
+    assert.includes(prompt.user, '무엇을 · 어디서 · 언제 · 어떻게 (or the 누가 piece when it holds 누구/무엇) → 한다 → 누가 → 나머지.');
     assert.includes(prompt.user, '"What do you usually do on a rainy day?" → 무엇을/무엇을, 한다/하나요, 누가/당신, 언제/보통 비 오는 날에.');
+    assert.includes(prompt.user, '"How do you usually ring in the new year?" → 어떻게/뭐 하면서, 한다/보내요, 누가/그쪽은, 무엇을/새해를.');
+    assert.includes(prompt.user, 'Never start a WH-question with 한다 or 누가, and never leave the question-word piece at the end.');
     assert.includes(prompt.user, '한다 → 누가 → 무엇을 · 어디서 · 언제 · 어떻게.');
     assert.includes(prompt.user, '"Do you enjoy winter?" → 한다/즐기나요, 누가/당신은, 무엇을/겨울을.');
     assert.includes(prompt.user, '① and ② are statements: 누가 → 한다 → 무엇을 → 어디서 → 언제 → 어떻게.');
-    assert.includes(prompt.system, 'the question (③) reads in English question order, 한다 before 누가');
+    assert.includes(prompt.system, 'a WH-question (What / Where / When / Why / Who / How / Which) always opens with the piece that carries its question word');
+    // Keep chips short: no whole long clause packed into one chip.
+    assert.includes(prompt.user, 'Keep every chip short enough to read in one glance');
+    assert.includes(prompt.system, 'Keep each chip short enough to read in one glance');
     // The old one-order-for-every-sentence wording is gone.
     assert.excludes(prompt.user, 'place them 누가 → 한다 → 무엇을 → 어디서 → 언제 → 어떻게 order');
   });
@@ -1022,20 +1027,21 @@ describe('validateGeneratedContent', () => {
   });
 
   test('accepts the ③ question in question order (wh- and Yes/No)', () => {
-    // The user's 2026-11-22 correction: a question reads 한다 before 누가.
+    // 2026-11-22 + 2026-12-30 05:05: a WH-question puts its question word first,
+    // then 한다 before 누가; a Yes/No question starts with 한다 before 누가.
     const wh = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
       sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
-        ko: '당신은 보통 비 오는 날에 무엇을 하나요?',
+        ko: '그쪽은 새해를 뭐 하면서 보내요?',
         order: [
-          { role: '무엇을', text: '무엇을' },
-          { role: '한다', text: '하나요' },
-          { role: '누가', text: '당신' },
-          { role: '언제', text: '보통 비 오는 날에' }
+          { role: '어떻게', text: '뭐 하면서' },
+          { role: '한다', text: '보내요' },
+          { role: '누가', text: '그쪽은' },
+          { role: '무엇을', text: '새해를' }
         ],
-        en: 'What do you usually do on a rainy day?'
+        en: 'How do you usually ring in the new year?'
       }]),
       aaa: Object.assign({}, QUESTION_BODY.aaa, {
-        ask: { en: 'What do you usually do on a rainy day?', ko: '당신은 보통 비 오는 날에 무엇을 하나요?' }
+        ask: { en: 'How do you usually ring in the new year?', ko: '그쪽은 새해를 뭐 하면서 보내요?' }
       })
     }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
     assert.deepEqual(validateGeneratedContent(wh).errors, []);
@@ -1055,6 +1061,36 @@ describe('validateGeneratedContent', () => {
       })
     }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
     assert.deepEqual(validateGeneratedContent(yesNo).errors, []);
+  });
+
+  test('rejects a WH question whose question-word piece sits behind 한다 (the 12/29 ③ bug)', () => {
+    const behind = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '그쪽은 새해를 뭐 하면서 보내요?',
+        order: [
+          { role: '한다', text: '보내요' },
+          { role: '누가', text: '그쪽은' },
+          { role: '무엇을', text: '새해를' },
+          { role: '어떻게', text: '뭐 하면서' }
+        ],
+        en: 'How do you usually ring in the new year?'
+      }])
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.ok(validateGeneratedContent(behind).errors.some((error) => error.field === 'sentences[2].order'));
+
+    const whatBehind = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '당신은 보통 비 오는 날에 무엇을 하나요?',
+        order: [
+          { role: '한다', text: '하나요' },
+          { role: '누가', text: '당신은' },
+          { role: '무엇을', text: '무엇을' },
+          { role: '언제', text: '보통 비 오는 날에' }
+        ],
+        en: 'What do you usually do on a rainy day?'
+      }])
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.ok(validateGeneratedContent(whatBehind).errors.some((error) => error.field === 'sentences[2].order'));
   });
 
   test('rejects the ③ question laid out in statement order', () => {

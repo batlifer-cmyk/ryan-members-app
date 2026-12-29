@@ -16,6 +16,7 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.resolve(__dirname, '..');
 const RENDERER = fs.readFileSync(path.join(ROOT, 'wix', 'rm-magazine', 'rm-daily-talk.js'), 'utf8');
+const RENDERER_CSS = fs.readFileSync(path.join(ROOT, 'wix', 'rm-magazine', 'rm-daily-talk.css'), 'utf8');
 
 // --- the Apps Script sources, so the article text is the real one ----------
 const sandbox = {
@@ -85,6 +86,49 @@ const FIVE_STEP_ITEM = {
   }),
   sources: 'OPENAI:gpt-5.5'
 };
+
+/**
+ * 2026-12-30 05:05: the 12/29 ③ as it was published — the CMS lists a
+ * question's pieces as 한다 → 누가 → 무엇을 → 어떻게. The renderer must put the
+ * question word (의문사) first: 어떻게(뭐 하면서) → 한다 → 누가 → 무엇을.
+ */
+function withThirdRow(third) {
+  const rows = JSON.parse(FIVE_STEP_ITEM.wordOrderJson);
+  rows[2] = third;
+  return Object.assign({}, FIVE_STEP_ITEM, { wordOrderJson: JSON.stringify(rows) });
+}
+
+const WH_QUESTION_ITEM = withThirdRow({
+  ko: '그쪽은 새해를 뭐 하면서 보내요?',
+  order: [
+    { role: '한다', text: '보내요' },
+    { role: '누가', text: '그쪽은' },
+    { role: '무엇을', text: '새해를' },
+    { role: '어떻게', text: '뭐 하면서' }
+  ],
+  en: 'How do you usually ring in the new year?'
+});
+
+const WHAT_QUESTION_ITEM = withThirdRow({
+  ko: '이번 주말에는 뭐 하면서 텐션이 올라가요?',
+  order: [
+    { role: '한다', text: '올라가요' },
+    { role: '누가', text: '텐션이' },
+    { role: '언제', text: '이번 주말에는' },
+    { role: '어떻게', text: '뭐 하면서' }
+  ],
+  en: 'What gets your energy up on the weekend?'
+});
+
+const YESNO_QUESTION_ITEM = withThirdRow({
+  ko: '당신은 추운 날씨를 좋아하세요?',
+  order: [
+    { role: '누가', text: '당신은' },
+    { role: '한다', text: '좋아하세요' },
+    { role: '무엇을', text: '추운 날씨를' }
+  ],
+  en: 'Do you like cold weather?'
+});
 
 /** A business card: same five steps, step 5 is a Message House. */
 const BUSINESS_MESSAGE_HOUSE_ITEM = {
@@ -309,7 +353,7 @@ function texts(root, selector) {
     if (meanings[0] !== '따뜻한 커피') throw new Error('meanings: ' + meanings.join('|'));
   });
 
-  check('step 2 pairs each Korean sentence with its English sentence right below', () => {
+  check('step 2 shows the natural Korean as a muted caption, then the always-visible word-order chips, then the English right under them', () => {
     const card = doc.querySelector('.rmdt-card[data-step="2"]');
     const rows = Array.from(card.querySelectorAll('.rmdt-builder-row'));
     if (rows.length !== 3) throw new Error('rows: ' + rows.length);
@@ -321,34 +365,59 @@ function texts(root, selector) {
     if (rows[1].querySelector('.rmdt-builder-en').textContent.trim() !== 'I grabbed a coffee on my way to work.') {
       throw new Error('en: ' + rows[1].textContent);
     }
+    if (card.querySelector('details') || card.querySelector('.rmdt-order-hint') || card.querySelector('.rmdt-order-summary')) {
+      throw new Error('the collapsed 어순 힌트 보기 is still drawn');
+    }
+    if (/어순\s*힌트\s*보기/.test(card.textContent)) throw new Error('hidden-hint label is still on the card');
     rows.forEach((row, index) => {
       const ko = row.querySelector('.rmdt-builder-ko');
+      const chips = row.querySelector('.rmdt-builder-chips');
       const en = row.querySelector('.rmdt-builder-en');
-      if (!ko || !en) throw new Error('row ' + index + ' is missing Korean or English');
-      if (ko.nextElementSibling !== en) throw new Error('row ' + index + ': English is not directly under the Korean sentence');
+      if (!ko || !chips || !en) throw new Error('row ' + index + ' is missing Korean, chips or English');
+      const body = row.querySelector('.rmdt-builder-body');
+      const order = Array.from(body.children).map((el) => el.className);
+      if (order.join('|') !== 'rmdt-builder-ko|rmdt-chips rmdt-builder-chips|rmdt-builder-en') {
+        throw new Error('row ' + index + ' layout: ' + order.join('|'));
+      }
+      if (chips.nextElementSibling !== en) throw new Error('row ' + index + ': English is not directly under the chips');
+      if (chips.querySelectorAll('.rmdt-chip').length !== (index === 0 ? 5 : index === 1 ? 4 : 4)) {
+        throw new Error('row ' + index + ' chips: ' + chips.querySelectorAll('.rmdt-chip').length);
+      }
     });
   });
 
-  check('the old word-order line is folded into an 어순 힌트 보기 hint inside each sentence', () => {
+  check('every word-order chip is always visible in English word order (no details wrapper)', () => {
     const card = doc.querySelector('.rmdt-card[data-step="2"]');
     if (card.querySelector('.rmdt-order')) throw new Error('the old word-order card is still drawn');
-    const hints = Array.from(card.querySelectorAll('details.rmdt-order-hint'));
-    if (hints.length !== 3) throw new Error('hints: ' + hints.length);
-    hints.forEach((hint) => {
-      if (hint.hasAttribute('open')) throw new Error('a hint is open by default');
-      if (hint.querySelector('summary').textContent.trim() !== '어순 힌트 보기') {
-        throw new Error('summary: ' + hint.querySelector('summary').textContent);
-      }
+    const chipsBoxes = Array.from(card.querySelectorAll('.rmdt-builder-chips'));
+    if (chipsBoxes.length !== 3) throw new Error('chip boxes: ' + chipsBoxes.length);
+    chipsBoxes.forEach((box) => {
+      if (box.closest('details')) throw new Error('a chip box is inside details');
+      if (box.hidden) throw new Error('a chip box is hidden');
     });
-    const first = hints[0];
+    const first = chipsBoxes[0];
     const roles = texts(first, '.rmdt-chip-role').join('/');
     if (roles !== '누가/한다/무엇을/어디서/언제') throw new Error('roles: ' + roles);
     const pieces = texts(first, '.rmdt-chip-text').join('/');
     if (pieces !== '나는/마셨다/따뜻한 커피를/출근길에/오늘 아침') throw new Error('pieces: ' + pieces);
     if (first.querySelectorAll('.rmdt-chip-sep').length !== 4) throw new Error('separators: ' + first.querySelectorAll('.rmdt-chip-sep').length);
-    if (first.parentNode.querySelector('.rmdt-builder-en').textContent.trim() !== 'I had a warm coffee on my way to work this morning.') {
-      throw new Error('the hint is not paired with sentence ①');
+  });
+
+  check('the mobile CSS lets a long Korean chip wrap inside the card instead of overflowing', () => {
+    const rule = /#rmdt-root \.rmdt-chip-text\s*\{([^}]*)\}/.exec(RENDERER_CSS);
+    if (!rule) throw new Error('no .rmdt-chip-text rule');
+    const body = rule[1];
+    if (!/white-space:\s*normal/.test(body)) throw new Error('chip text does not wrap');
+    if (/white-space:\s*nowrap/.test(body)) throw new Error('chip text still has nowrap');
+    if (!/overflow-wrap:\s*anywhere/.test(body)) throw new Error('no overflow-wrap: anywhere');
+    if (!/word-break:\s*keep-all/.test(body)) throw new Error('no word-break: keep-all');
+    if (!/max-width:\s*100%/.test(body)) throw new Error('no max-width: 100% on chip text');
+    const chipRule = /#rmdt-root \.rmdt-chip\s*\{([^}]*)\}/.exec(RENDERER_CSS);
+    if (!chipRule || !/max-width:\s*100%/.test(chipRule[1]) || !/min-width:\s*0/.test(chipRule[1])) {
+      throw new Error('.rmdt-chip is not allowed to shrink inside the card');
     }
+    const unitRule = /#rmdt-root \.rmdt-chip-unit\s*\{([^}]*)\}/.exec(RENDERER_CSS);
+    if (!unitRule || !/max-width:\s*100%/.test(unitRule[1])) throw new Error('.rmdt-chip-unit has no max-width');
   });
 
   check('the separate KOREAN SENTENCES / ENGLISH WORD ORDER / ENGLISH SENTENCES cards are gone', () => {
@@ -360,6 +429,55 @@ function texts(root, selector) {
       throw new Error('an old sentence list is still drawn');
     }
   });
+
+  // --- 2026-12-30 05:05: English question word order (③) -------------------
+  const whPage = renderPage(WH_QUESTION_ITEM, '[Small Talk] 새해 결심 vs 해돋이');
+  await wait(600);
+  const whDoc = whPage.window.document;
+
+  check('a WH question ③ moves the question-word chip to the front (12/29 How question)', () => {
+    const card = whDoc.querySelector('.rmdt-card[data-step="2"]');
+    const row = card.querySelector('.rmdt-builder-row[data-index="2"]');
+    const roles = texts(row, '.rmdt-chip-role').join('/');
+    if (roles !== '어떻게/한다/누가/무엇을') throw new Error('roles: ' + roles);
+    const pieces = texts(row, '.rmdt-chip-text').join('/');
+    if (pieces !== '뭐 하면서/보내요/그쪽은/새해를') throw new Error('pieces: ' + pieces);
+    if (row.querySelector('.rmdt-builder-en').textContent.trim() !== 'How do you usually ring in the new year?') {
+      throw new Error('en: ' + row.querySelector('.rmdt-builder-en').textContent);
+    }
+    // ① and ② are statements and keep 누가 → 한다 untouched.
+    const first = card.querySelector('.rmdt-builder-row[data-index="0"]');
+    if (texts(first, '.rmdt-chip-role').join('/') !== '누가/한다/무엇을/어디서/언제') {
+      throw new Error('statement ① was reordered: ' + texts(first, '.rmdt-chip-role').join('/'));
+    }
+    const second = card.querySelector('.rmdt-builder-row[data-index="1"]');
+    if (texts(second, '.rmdt-chip-role').join('/') !== '누가/한다/무엇을/어디서') {
+      throw new Error('statement ② was reordered: ' + texts(second, '.rmdt-chip-role').join('/'));
+    }
+  });
+  whPage.window.close();
+
+  const whatPage = renderPage(WHAT_QUESTION_ITEM, '[Small Talk] 주말 텐션');
+  await wait(600);
+  check('a What question ③ finds the question word inside a later chip and leads with it', () => {
+    const row = whatPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
+    const roles = texts(row, '.rmdt-chip-role').join('/');
+    if (roles !== '어떻게/한다/누가/언제') throw new Error('roles: ' + roles);
+    const pieces = texts(row, '.rmdt-chip-text').join('/');
+    if (pieces !== '뭐 하면서/올라가요/텐션이/이번 주말에는') throw new Error('pieces: ' + pieces);
+  });
+  whatPage.window.close();
+
+  const yesNoPage = renderPage(YESNO_QUESTION_ITEM, '[Small Talk] 추운 날씨');
+  await wait(600);
+  check('a Yes/No question ③ puts 한다 first, then 누가', () => {
+    const row = yesNoPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
+    const roles = texts(row, '.rmdt-chip-role').join('/');
+    if (roles !== '한다/누가/무엇을') throw new Error('roles: ' + roles);
+    const pieces = texts(row, '.rmdt-chip-text').join('/');
+    if (pieces !== '좋아하세요/당신은/추운 날씨를') throw new Error('pieces: ' + pieces);
+  });
+  yesNoPage.window.close();
 
   check('step 3 is AAA IN ACTION with the picked sentence and Answer / Add / Ask badges', () => {
     const card = doc.querySelector('.rmdt-card[data-step="3"]');

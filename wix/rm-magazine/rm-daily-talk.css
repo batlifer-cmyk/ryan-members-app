@@ -122,6 +122,9 @@
 #rmdt-root .rmdt-card[data-step="3"] { --rmdt-tone: #8a5a13; --rmdt-tint: #f6eddd; }
 #rmdt-root .rmdt-card[data-step="4"] { --rmdt-tone: #4a3f7a; --rmdt-tint: #edebf6; }
 #rmdt-root .rmdt-card[data-step="5"] { --rmdt-tone: #7a2f4a; --rmdt-tint: #f7e9ee; }
+/* 2026-12-30: the small-talk AAA card is STEP 3 now and keeps its STEP 5 rose
+   tone so the listening card right under it still reads as one block. */
+#rmdt-root .rmdt-card.is-aaa { --rmdt-tone: #7a2f4a; --rmdt-tint: #f7e9ee; }
 
 #rmdt-root .rmdt-head {
   display: flex;
@@ -299,6 +302,63 @@
   font-size: 12px;
   font-weight: 600;
   color: #c9bfa6;
+}
+
+/* --- step 2: SENTENCE BUILDER (2026-12-30) -------------------------------- */
+/* One block per sentence: the Korean sentence, then its English sentence right
+   below it. The old ENGLISH WORD ORDER line is a folded “어순 힌트 보기”. */
+#rmdt-root .rmdt-builder { list-style: none; margin: 0; padding: 0; }
+#rmdt-root .rmdt-builder-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid #f1ece1;
+}
+#rmdt-root .rmdt-builder-row:first-child { border-top: 0; padding-top: 2px; }
+#rmdt-root .rmdt-builder-body { min-width: 0; flex: 1 1 auto; }
+#rmdt-root .rmdt-builder-ko {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: #2b3d35;
+}
+#rmdt-root .rmdt-builder-en {
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--rmdt-tint);
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--rmdt-ink);
+}
+#rmdt-root .rmdt-order-hint { margin-top: 8px; }
+#rmdt-root .rmdt-order-summary {
+  display: inline-block;
+  list-style: none;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+  color: var(--rmdt-tone);
+  -webkit-tap-highlight-color: transparent;
+}
+#rmdt-root .rmdt-order-summary::-webkit-details-marker { display: none; }
+#rmdt-root .rmdt-order-summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 4px;
+  font-size: 10px;
+}
+#rmdt-root .rmdt-order-hint[open] > .rmdt-order-summary::before { content: '▾'; }
+#rmdt-root .rmdt-order-hint .rmdt-chips {
+  margin-top: 8px;
+  padding: 10px 10px 11px;
+  border-radius: 12px;
+  background: #f9f7f1;
+  border: 1px solid #f0ead9;
 }
 
 /* --- step 5: Answer / Add / Ask ------------------------------------------ */
@@ -550,6 +610,18 @@
   line-height: 1.55;
   color: var(--rmdt-muted);
 }
+
+/* The two listening cards (2026-12-30): LISTEN 1 blind above STEP 1 in a cool
+   blue, LISTEN 2 under the AAA card in the AAA rose. The first card is a
+   little tighter because it has no lesson under it yet. */
+#rmdt-root .rmdt-card.is-audio.is-listen-first {
+  --rmdt-tone: #1c5a78;
+  --rmdt-tint: #e5eef3;
+  border-color: #dfe8ee;
+}
+#rmdt-root .rmdt-card.is-audio.is-listen-first .rmdt-audio-top { margin-top: 8px; }
+#rmdt-root .rmdt-card.is-audio.is-listen-first .rmdt-audio-bottom { margin-top: 6px; }
+#rmdt-root .rmdt-card.is-listen-first .rmdt-audio-speed { border-color: #d6e2ea; }
 
 /* --- LEVEL UP section (2026-11-30 onward) -------------------------------- */
 /* The same topic said longer, for students past the three-sentence answer.
@@ -1675,6 +1747,8 @@
   #rmdt-root .rmdt-chip-text { font-size: 13.5px; }
   #rmdt-root .rmdt-chip-role { font-size: 9px; }
   #rmdt-root .rmdt-english-text { font-size: 16px; }
+  #rmdt-root .rmdt-builder-ko { font-size: 15px; }
+  #rmdt-root .rmdt-builder-en { font-size: 16px; }
   /* the keyword cards must stay readable at arm's length */
   #rmdt-root .rmdt-news-headline { font-size: 18px; }
   #rmdt-root .rmdt-lvl-para { font-size: 15px; }

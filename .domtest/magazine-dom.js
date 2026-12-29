@@ -286,18 +286,19 @@ function texts(root, selector) {
     if (five.window.getComputedStyle(viewer).display !== 'none') throw new Error('viewer not hidden');
   });
 
-  check('renders five step cards in order with the Korean sub-label', () => {
+  check('renders three step cards in order: KEY WORDS, SENTENCE BUILDER, AAA IN ACTION', () => {
     const cards = Array.from(doc.querySelectorAll('.rmdt-card[data-step]'));
     const steps = cards.map((card) => card.dataset.step).join(',');
-    if (steps !== '1,2,3,4,5') throw new Error('steps: ' + steps);
+    if (steps !== '1,2,3') throw new Error('steps: ' + steps);
     const names = cards.map((card) => card.querySelector('.rmdt-name').textContent.trim()).join('|');
-    if (names !== 'KEY WORDS|KOREAN SENTENCES|ENGLISH WORD ORDER|ENGLISH SENTENCES|AAA IN ACTION') {
+    if (names !== 'KEY WORDS|SENTENCE BUILDER|AAA IN ACTION') {
       throw new Error('names: ' + names);
     }
     const subs = cards.map((card) => card.querySelector('.rmdt-sub').textContent.trim()).join('|');
-    if (subs !== '오늘의 단어 3개|그 단어로 만든 한국어 문장|영어 어순으로 재정렬|통번역한 영어 문장|실제 대화 3문장') {
+    if (subs !== '오늘의 단어 3개|한국어 문장 → 바로 아래 영어 문장|실제 대화 3문장') {
       throw new Error('subs: ' + subs);
     }
+    if (!cards[2].classList.contains('is-aaa')) throw new Error('the third card is not the AAA card');
   });
 
   check('step 1 shows the three words with their meanings', () => {
@@ -308,42 +309,61 @@ function texts(root, selector) {
     if (meanings[0] !== '따뜻한 커피') throw new Error('meanings: ' + meanings.join('|'));
   });
 
-  check('step 2 shows the three Korean sentences with matching marks', () => {
+  check('step 2 pairs each Korean sentence with its English sentence right below', () => {
     const card = doc.querySelector('.rmdt-card[data-step="2"]');
-    const rows = Array.from(card.querySelectorAll('.rmdt-sentences-row'));
+    const rows = Array.from(card.querySelectorAll('.rmdt-builder-row'));
     if (rows.length !== 3) throw new Error('rows: ' + rows.length);
     const marks = rows.map((row) => row.querySelector('.rmdt-mark').textContent).join('');
     if (marks !== '①②③') throw new Error('marks: ' + marks);
-    if (rows[1].querySelector('.rmdt-sentence-text').textContent.trim() !== '나는 출근길에 커피를 사서 들었다') {
-      throw new Error('second sentence: ' + rows[1].textContent);
+    if (rows[1].querySelector('.rmdt-builder-ko').textContent.trim() !== '나는 출근길에 커피를 사서 들었다') {
+      throw new Error('ko: ' + rows[1].textContent);
     }
+    if (rows[1].querySelector('.rmdt-builder-en').textContent.trim() !== 'I grabbed a coffee on my way to work.') {
+      throw new Error('en: ' + rows[1].textContent);
+    }
+    rows.forEach((row, index) => {
+      const ko = row.querySelector('.rmdt-builder-ko');
+      const en = row.querySelector('.rmdt-builder-en');
+      if (!ko || !en) throw new Error('row ' + index + ' is missing Korean or English');
+      if (ko.nextElementSibling !== en) throw new Error('row ' + index + ': English is not directly under the Korean sentence');
+    });
   });
 
-  check('step 3 lays the sentence out as role chips in English word order', () => {
-    const card = doc.querySelector('.rmdt-card[data-step="3"]');
-    const orders = Array.from(card.querySelectorAll('.rmdt-order'));
-    if (orders.length !== 3) throw new Error('orders: ' + orders.length);
-    const first = orders[0];
+  check('the old word-order line is folded into an 어순 힌트 보기 hint inside each sentence', () => {
+    const card = doc.querySelector('.rmdt-card[data-step="2"]');
+    if (card.querySelector('.rmdt-order')) throw new Error('the old word-order card is still drawn');
+    const hints = Array.from(card.querySelectorAll('details.rmdt-order-hint'));
+    if (hints.length !== 3) throw new Error('hints: ' + hints.length);
+    hints.forEach((hint) => {
+      if (hint.hasAttribute('open')) throw new Error('a hint is open by default');
+      if (hint.querySelector('summary').textContent.trim() !== '어순 힌트 보기') {
+        throw new Error('summary: ' + hint.querySelector('summary').textContent);
+      }
+    });
+    const first = hints[0];
     const roles = texts(first, '.rmdt-chip-role').join('/');
     if (roles !== '누가/한다/무엇을/어디서/언제') throw new Error('roles: ' + roles);
     const pieces = texts(first, '.rmdt-chip-text').join('/');
     if (pieces !== '나는/마셨다/따뜻한 커피를/출근길에/오늘 아침') throw new Error('pieces: ' + pieces);
     if (first.querySelectorAll('.rmdt-chip-sep').length !== 4) throw new Error('separators: ' + first.querySelectorAll('.rmdt-chip-sep').length);
-    if (first.querySelector('.rmdt-mark').textContent !== '①') throw new Error('mark: ' + first.querySelector('.rmdt-mark').textContent);
-  });
-
-  check('step 4 shows the English translations under the same marks', () => {
-    const card = doc.querySelector('.rmdt-card[data-step="4"]');
-    const rows = Array.from(card.querySelectorAll('.rmdt-english-row'));
-    if (rows.length !== 3) throw new Error('rows: ' + rows.length);
-    if (rows[0].querySelector('.rmdt-mark').textContent !== '①') throw new Error('mark: ' + rows[0].textContent);
-    if (rows[2].querySelector('.rmdt-english-text').textContent.trim() !== 'I need a warm coffee in the morning.') {
-      throw new Error('third: ' + rows[2].textContent);
+    if (first.parentNode.querySelector('.rmdt-builder-en').textContent.trim() !== 'I had a warm coffee on my way to work this morning.') {
+      throw new Error('the hint is not paired with sentence ①');
     }
   });
 
-  check('step 5 shows the picked sentence and Answer / Add / Ask badges', () => {
-    const card = doc.querySelector('.rmdt-card[data-step="5"]');
+  check('the separate KOREAN SENTENCES / ENGLISH WORD ORDER / ENGLISH SENTENCES cards are gone', () => {
+    const names = Array.from(doc.querySelectorAll('.rmdt-card .rmdt-name')).map((el) => el.textContent.trim());
+    ['KOREAN SENTENCES', 'ENGLISH WORD ORDER', 'ENGLISH SENTENCES'].forEach((name) => {
+      if (names.indexOf(name) !== -1) throw new Error('old card still drawn: ' + name);
+    });
+    if (doc.querySelector('.rmdt-orders') || doc.querySelector('.rmdt-sentences') || doc.querySelector('.rmdt-english')) {
+      throw new Error('an old sentence list is still drawn');
+    }
+  });
+
+  check('step 3 is AAA IN ACTION with the picked sentence and Answer / Add / Ask badges', () => {
+    const card = doc.querySelector('.rmdt-card[data-step="3"]');
+    if (!card.classList.contains('is-aaa')) throw new Error('step 3 is not the AAA card');
     const pick = card.querySelector('.rmdt-pick');
     if (!pick) throw new Error('no pick box');
     if (pick.querySelector('.rmdt-pick-label').textContent.trim() !== '오늘 고른 문장 ①') {
@@ -716,19 +736,41 @@ function texts(root, selector) {
   await wait(600);
   const audioDoc = audioPage.window.document;
 
-  check('the AAA audio card sits right under STEP 5 when the recording exists', () => {
-    const step5 = audioDoc.querySelector('#rmdt-root .rmdt-card[data-step="5"]');
-    const card = audioDoc.querySelector('#rmdt-root .rmdt-card.is-audio');
-    if (!card) throw new Error('no audio card');
-    if (step5.nextElementSibling !== card) throw new Error('audio is not directly after STEP 5');
-    if (!/대화로 듣기 \(AAA\)/.test(card.textContent)) throw new Error('title: ' + card.textContent.slice(0, 40));
-    if (!card.querySelector('.rmdt-audio-range')) throw new Error('no progress bar');
-    if (!card.querySelector('.rmdt-audio-speed[data-rate="0.8"]') || !card.querySelector('.rmdt-audio-speed[data-rate="1"]')) throw new Error('no speed buttons');
-    if (card.querySelector('.rmdt-audio-el').getAttribute('src') !== AUDIO_BASE + '.mp3') throw new Error('src');
+  check('the recording is heard twice: LISTEN 1 right above STEP 1 and LISTEN 2 right under AAA', () => {
+    const root = audioDoc.getElementById('rmdt-root');
+    const first = root.querySelector('.rmdt-card.is-audio[data-audio="first"]');
+    const again = root.querySelector('.rmdt-card.is-audio[data-audio="second"]');
+    const hero = root.querySelector('.rmdt-hero');
+    const step1 = root.querySelector('.rmdt-card[data-step="1"]');
+    const aaa = root.querySelector('.rmdt-card[data-step="3"].is-aaa');
+    if (!first || !again) throw new Error('missing one of the two listening cards');
+    if (first.previousElementSibling !== hero) throw new Error('LISTEN 1 is not right under the hero');
+    if (first.nextElementSibling !== step1) throw new Error('LISTEN 1 is not right above STEP 1');
+    if (again.previousElementSibling !== aaa) throw new Error('LISTEN 2 is not right under the AAA card');
+    if (first.querySelector('.rmdt-step').textContent.trim() !== 'LISTEN 1') throw new Error('first badge');
+    if (first.querySelector('.rmdt-name').textContent.trim() !== '🎧 먼저 들어보기') throw new Error('first title');
+    if (first.querySelector('.rmdt-sub').textContent.trim() !== '무슨 이야기일까요? 자막 없이 먼저 가볍게 들어 보세요') throw new Error('first sub');
+    if (again.querySelector('.rmdt-step').textContent.trim() !== 'LISTEN 2') throw new Error('second badge');
+    if (again.querySelector('.rmdt-name').textContent.trim() !== '🎧 다시 들어보기 (AAA)') throw new Error('second title');
+    if (again.querySelector('.rmdt-sub').textContent.trim() !== '방금 본 문장이 다 들리나요? 대본을 열어 따라 말해 보세요') throw new Error('second sub');
+    const mp3s = Array.from(root.querySelectorAll('.rmdt-audio-el')).map((el) => el.getAttribute('src'));
+    if (mp3s.length !== 2 || mp3s[0] !== AUDIO_BASE + '.mp3' || mp3s[1] !== AUDIO_BASE + '.mp3') throw new Error('sources: ' + mp3s.join('|'));
+  });
+
+  check('both listening cards start with the speaker script folded and have speed buttons', () => {
+    const root = audioDoc.getElementById('rmdt-root');
+    Array.from(root.querySelectorAll('.rmdt-card.is-audio')).forEach((card) => {
+      const panel = card.querySelector('.rmdt-audio-script');
+      const button = card.querySelector('.rmdt-audio-script-btn');
+      if (!panel.hidden) throw new Error('script panel is open by default');
+      if (button.getAttribute('aria-expanded') !== 'false') throw new Error('aria-expanded default');
+      if (!card.querySelector('.rmdt-audio-range')) throw new Error('no progress bar');
+      if (!card.querySelector('.rmdt-audio-speed[data-rate="0.8"]') || !card.querySelector('.rmdt-audio-speed[data-rate="1"]')) throw new Error('no speed buttons');
+    });
   });
 
   check('the audio player toggles play, speed and the speaker script', () => {
-    const card = audioDoc.querySelector('#rmdt-root .rmdt-card.is-audio');
+    const card = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="second"]');
     const play = card.querySelector('.rmdt-audio-play');
     play.click();
     if (play.textContent.indexOf('일시정지') === -1) throw new Error('play did not switch to pause: ' + play.textContent);
@@ -739,11 +781,23 @@ function texts(root, selector) {
     if (card.querySelector('.rmdt-audio-speed[data-rate="1"]').getAttribute('aria-pressed') !== 'false') throw new Error('1.0x still selected');
   });
 
-  const scriptButton = audioDoc.querySelector('.rmdt-audio-script-btn');
+  check('starting one listening card pauses the other', () => {
+    const first = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="first"]');
+    const again = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="second"]');
+    if (!again.classList.contains('is-playing')) throw new Error('second was not playing before the check');
+    first.querySelector('.rmdt-audio-play').click();
+    if (!first.classList.contains('is-playing')) throw new Error('first did not start playing');
+    if (again.classList.contains('is-playing')) throw new Error('second kept playing after the first started');
+    again.querySelector('.rmdt-audio-play').click();
+    if (!again.classList.contains('is-playing')) throw new Error('second did not start playing');
+    if (first.classList.contains('is-playing')) throw new Error('first kept playing after the second started');
+  });
+
+  const scriptButton = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="second"] .rmdt-audio-script-btn');
   scriptButton.click();
   await wait(50);
   check('화자 대본 보기 opens the speaker script without stage marks', () => {
-    const card = audioDoc.querySelector('#rmdt-root .rmdt-card.is-audio');
+    const card = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="second"]');
     const panel = card.querySelector('.rmdt-audio-script');
     if (panel.hidden) throw new Error('script panel still hidden');
     if (scriptButton.getAttribute('aria-expanded') !== 'true') throw new Error('aria-expanded');
@@ -756,6 +810,18 @@ function texts(root, selector) {
     scriptButton.click();
     if (!panel.hidden) throw new Error('script did not close');
   });
+
+  const firstScriptButton = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="first"] .rmdt-audio-script-btn');
+  firstScriptButton.click();
+  await wait(50);
+  check('the LISTEN 1 card also opens its speaker script on demand', () => {
+    const card = audioDoc.querySelector('#rmdt-root .rmdt-card[data-audio="first"]');
+    const panel = card.querySelector('.rmdt-audio-script');
+    if (panel.hidden) throw new Error('script panel still hidden');
+    if (panel.querySelectorAll('.rmdt-audio-line').length !== 3) throw new Error('lines: ' + panel.querySelectorAll('.rmdt-audio-line').length);
+    firstScriptButton.click();
+    if (!panel.hidden) throw new Error('script did not close');
+  });
   audioPage.window.close();
 
   const noAudio = renderPage(audioItem, '[Small Talk] 새해 결심 vs 해돋이', {
@@ -763,8 +829,9 @@ function texts(root, selector) {
     fetch: () => Promise.resolve({ ok: false, status: 404 })
   });
   await wait(600);
-  check('a small talk without a recording draws no audio card', () => {
-    if (noAudio.window.document.querySelector('.rmdt-card.is-audio')) throw new Error('unexpected audio card');
+  check('a small talk without a recording draws neither listening card', () => {
+    const d = noAudio.window.document;
+    if (d.querySelector('.rmdt-card.is-audio') || d.querySelector('[data-audio]')) throw new Error('unexpected audio card');
   });
   noAudio.window.close();
 
@@ -774,7 +841,8 @@ function texts(root, selector) {
   });
   await wait(600);
   check('a Message House business card draws no audio card even on a small-talk slug', () => {
-    if (houseAudio.window.document.querySelector('.rmdt-card.is-audio')) throw new Error('unexpected audio card');
+    const d = houseAudio.window.document;
+    if (d.querySelector('.rmdt-card.is-audio') || d.querySelector('[data-audio]')) throw new Error('unexpected audio card');
   });
   houseAudio.window.close();
 

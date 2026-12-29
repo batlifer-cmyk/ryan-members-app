@@ -44,6 +44,7 @@
   var IMAGE_LINE = /^https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:\?\S*)?$/i;
 
   // STEP n: the label printed in the head, and the Korean line under it.
+  // Used as-is by the business Message House five-step card (below).
   var STEP_INFO = {
     1: { name: 'KEY WORDS', ko: '오늘의 단어 3개' },
     2: { name: 'KOREAN SENTENCES', ko: '그 단어로 만든 한국어 문장' },
@@ -51,6 +52,15 @@
     4: { name: 'ENGLISH SENTENCES', ko: '통번역한 영어 문장' },
     5: { name: 'AAA IN ACTION', ko: '실제 대화 3문장' }
   };
+  // 2026-12-30: the small-talk five-step article now reads as three steps —
+  // STEP 1 KEY WORDS → STEP 2 SENTENCE BUILDER (each Korean sentence with its
+  // English sentence right below it; the old word-order chips are folded into
+  // an "어순 힌트 보기" hint) → STEP 3 AAA IN ACTION. The old STEP 2 KOREAN
+  // SENTENCES / STEP 3 ENGLISH WORD ORDER / STEP 4 ENGLISH SENTENCES cards are
+  // no longer drawn for small talk; the business Message House card keeps the
+  // five-step shape and its STEP_INFO labels.
+  var BUILDER_INFO = { name: 'SENTENCE BUILDER', ko: '한국어 문장 → 바로 아래 영어 문장' };
+  var AAA_INFO = { name: 'AAA IN ACTION', ko: '실제 대화 3문장' };
   // STEP 5 for a business card: the same card slot, a different structure.
   var MESSAGE_HOUSE_INFO = { name: 'MESSAGE HOUSE', ko: '결론 → 근거 → 디테일' };
   // The business news card (2026-11-21 onward).
@@ -91,6 +101,28 @@
     rates: [0.8, 1.0]
   };
   var audioProbe = {};
+  // The same recording is heard twice on a small-talk day (2026-12-30): first
+  // blind, right under the hero picture and above STEP 1 (LISTEN 1), then
+  // again under the AAA card while shadowing (LISTEN 2). Both cards share the
+  // one HEAD probe below, and starting one pauses the other.
+  var LISTEN_VARIANTS = {
+    first: {
+      step: 'LISTEN 1',
+      name: '🎧 먼저 들어보기',
+      sub: '무슨 이야기일까요? 자막 없이 먼저 가볍게 들어 보세요',
+      cardClass: 'is-listen-first',
+      play: '대화 먼저 듣기',
+      pause: '대화 먼저 듣기 일시정지'
+    },
+    second: {
+      step: 'LISTEN 2',
+      name: '🎧 다시 들어보기 (AAA)',
+      sub: '방금 본 문장이 다 들리나요? 대본을 열어 따라 말해 보세요',
+      cardClass: 'is-listen-again',
+      play: '대화 다시 듣기',
+      pause: '대화 다시 듣기 일시정지'
+    }
+  };
 
   var STAGE_LABELS = {
     'Answer': '한 문장으로 먼저 답하기',
@@ -509,6 +541,23 @@
     return card;
   }
 
+  /** The role chips of one word-order row (the old STEP 3 card; a hint since 2026-12-30). */
+  function renderChips(row) {
+    var chips = make('div', 'rmdt-chips');
+    row.pieces.forEach(function (piece, pieceIndex) {
+      // The slash travels with the chip after it, so a wrapped line never
+      // ends on a dangling "/".
+      var unit = make('span', 'rmdt-chip-unit');
+      if (pieceIndex) unit.appendChild(make('span', 'rmdt-chip-sep', '/'));
+      var chip = make('span', 'rmdt-chip');
+      if (piece.role) chip.appendChild(make('span', 'rmdt-chip-role', ROLE_LABELS[piece.role] || piece.role));
+      chip.appendChild(make('span', 'rmdt-chip-text', piece.text));
+      unit.appendChild(chip);
+      chips.appendChild(unit);
+    });
+    return chips;
+  }
+
   /** STEP 3 — the Korean pieces of each sentence as role chips, in English order. */
   function renderOrder(data) {
     if (!data.rows.length) return null;
@@ -517,30 +566,68 @@
     data.rows.forEach(function (row, rowIndex) {
       var box = make('div', 'rmdt-order');
       box.appendChild(markBadge(row.index >= 0 ? row.index : rowIndex));
-      var chips = make('div', 'rmdt-chips');
-      row.pieces.forEach(function (piece, pieceIndex) {
-        // The slash travels with the chip after it, so a wrapped line never
-        // ends on a dangling "/".
-        var unit = make('span', 'rmdt-chip-unit');
-        if (pieceIndex) unit.appendChild(make('span', 'rmdt-chip-sep', '/'));
-        var chip = make('span', 'rmdt-chip');
-        if (piece.role) chip.appendChild(make('span', 'rmdt-chip-role', ROLE_LABELS[piece.role] || piece.role));
-        chip.appendChild(make('span', 'rmdt-chip-text', piece.text));
-        unit.appendChild(chip);
-        chips.appendChild(unit);
-      });
-      box.appendChild(chips);
+      box.appendChild(renderChips(row));
       list.appendChild(box);
     });
     card.appendChild(list);
     return card;
   }
 
+  /**
+   * STEP 2 — SENTENCE BUILDER (2026-12-30): one block per sentence, the Korean
+   * sentence on top and its English translation right below it, under the
+   * same mark. The old STEP 3 word-order line ("누가: 나는 / 한다: …") is no
+   * longer shown as its own card; it sits inside the block as a folded
+   * “어순 힌트 보기” so the awkward Korean line never leads the reading.
+   */
+  function renderBuilder(five) {
+    var koreanBy = {};
+    var englishBy = {};
+    var orderBy = {};
+    five.korean.rows.forEach(function (row) { koreanBy[row.index] = row; });
+    five.english.rows.forEach(function (row) { englishBy[row.index] = row; });
+    five.order.rows.forEach(function (row) { orderBy[row.index] = row; });
+
+    var indices = [];
+    function add(index) { if (indices.indexOf(index) === -1) indices.push(index); }
+    five.korean.rows.forEach(function (row) { add(row.index); });
+    five.english.rows.forEach(function (row) { add(row.index); });
+    if (!indices.length) return null;
+    indices.sort(function (left, right) { return left - right; });
+
+    var card = renderCard(2, five.korean.lead || five.english.lead, BUILDER_INFO);
+    var list = make('ol', 'rmdt-builder');
+
+    indices.forEach(function (index) {
+      var korean = koreanBy[index];
+      var english = englishBy[index];
+      var order = orderBy[index];
+      var item = make('li', 'rmdt-builder-row');
+      item.setAttribute('data-index', String(index));
+      item.appendChild(markBadge(index));
+      var body = make('div', 'rmdt-builder-body');
+      if (korean) body.appendChild(make('p', 'rmdt-builder-ko', korean.text));
+      if (english) body.appendChild(make('p', 'rmdt-builder-en', english.text));
+      if (order && order.pieces.length) {
+        var hint = make('details', 'rmdt-order-hint');
+        hint.appendChild(make('summary', 'rmdt-order-summary', '어순 힌트 보기'));
+        hint.appendChild(renderChips(order));
+        body.appendChild(hint);
+      }
+      item.appendChild(body);
+      list.appendChild(item);
+    });
+
+    card.appendChild(list);
+    return card;
+  }
+
   /** STEP 5 — the picked sentence, then Answer / Add / Ask or the Message House. */
-  function renderAaa(data, context, info) {
+  function renderAaa(data, context, info, stepNo) {
     if (!data.steps.length) return null;
-    var card = renderCard(5, data.lead, info || (data.messageHouse ? MESSAGE_HOUSE_INFO : STEP_INFO[5]));
+    var card = renderCard(stepNo || 5, data.lead, info || (data.messageHouse ? MESSAGE_HOUSE_INFO : STEP_INFO[5]));
     if (data.messageHouse) card.classList.add('is-message-house');
+    else card.classList.add('is-aaa');
     var picked = null;
     var index = data.pick > 0 ? data.pick - 1 : -1;
     if (index >= 0 && context) {
@@ -629,15 +716,21 @@
     return lines;
   }
 
-  /** The card under STEP 5: play/pause, progress, speed, and the speaker script. */
-  function renderAudioCard(slug) {
-    var card = make('section', 'rmdt-card is-audio');
-    card.setAttribute('data-audio', '1');
+  /**
+   * One of the two listening cards (2026-12-30): play/pause, progress, speed and
+   * the speaker script (folded by default). `variantKey` is `first` (blind
+   * listening above STEP 1) or `second` (shadowing under the AAA card); both
+   * play the same {slug}.mp3.
+   */
+  function renderAudioCard(slug, variantKey) {
+    var variant = LISTEN_VARIANTS[variantKey] || LISTEN_VARIANTS.second;
+    var card = make('section', 'rmdt-card is-audio ' + variant.cardClass);
+    card.setAttribute('data-audio', variantKey);
     var head = make('div', 'rmdt-head');
-    head.appendChild(make('span', 'rmdt-step', 'AUDIO'));
+    head.appendChild(make('span', 'rmdt-step', variant.step));
     var names = make('div', 'rmdt-names');
-    names.appendChild(make('h3', 'rmdt-name', '🎧 대화로 듣기 (AAA)'));
-    names.appendChild(make('span', 'rmdt-sub', 'Mike · Emma 두 목소리로 듣는 오늘의 대화'));
+    names.appendChild(make('h3', 'rmdt-name', variant.name));
+    names.appendChild(make('span', 'rmdt-sub', variant.sub));
     head.appendChild(names);
     card.appendChild(head);
 
@@ -654,7 +747,7 @@
     var playLabel = make('span', 'rmdt-audio-play-label', '재생');
     play.appendChild(playIcon);
     play.appendChild(playLabel);
-    play.setAttribute('aria-label', '대화 재생');
+    play.setAttribute('aria-label', variant.play);
 
     var mid = make('div', 'rmdt-audio-mid');
     var range = make('input', 'rmdt-audio-range');
@@ -708,7 +801,7 @@
     function showPlaying(playing) {
       playIcon.textContent = playing ? '❚❚' : '▶';
       playLabel.textContent = playing ? '일시정지' : '재생';
-      play.setAttribute('aria-label', playing ? '대화 일시정지' : '대화 재생');
+      play.setAttribute('aria-label', playing ? variant.pause : variant.play);
       card.classList.toggle('is-playing', playing);
     }
 
@@ -739,7 +832,16 @@
     audio.addEventListener('loadedmetadata', paintClock);
     audio.addEventListener('durationchange', paintClock);
     audio.addEventListener('timeupdate', paintClock);
-    audio.addEventListener('play', function () { showPlaying(true); });
+    audio.addEventListener('play', function () {
+      // Only one copy talks at a time: the moment this card starts, the other
+      // listening card on the page (if any) pauses.
+      var others = document.querySelectorAll('.rmdt-audio-el');
+      for (var i = 0; i < others.length; i += 1) {
+        if (others[i] === audio) continue;
+        try { others[i].pause(); } catch (error) { /* keep this one playing */ }
+      }
+      showPlaying(true);
+    });
     audio.addEventListener('pause', function () { showPlaying(false); });
     audio.addEventListener('ended', function () { showPlaying(false); paintClock(); });
 
@@ -783,16 +885,27 @@
     return card;
   }
 
-  /** Put the player right under the STEP 5 card, only when today's file exists. */
-  function mountAudio(article, step5Card) {
+  /**
+   * 2026-12-30: once one HEAD probe says today's recording exists, the same mp3
+   * is put in two places — "먼저 들어보기" right above STEP 1 and "다시
+   * 들어보기 (AAA)" right under the AAA card. A day without the file draws
+   * neither, so older days and business cards stay as they are. Inserting by
+   * the card elements themselves also lets a re-rendered article pick the
+   * players back up from the cached probe result.
+   */
+  function mountAudio(article, slots) {
+    if (!slots || !slots.first || !slots.aaa) return;
     var slug = currentSlug();
     if (!AUDIO.slug.test(slug)) return;
     probeAudio(slug, function (ok) {
       if (!ok) return;
-      if (!article.parentNode || !step5Card.parentNode) return;
-      if (article.querySelector('[data-audio]')) return;
       try {
-        article.insertBefore(renderAudioCard(slug), step5Card.nextSibling);
+        if (slots.first.parentNode === article && !article.querySelector('[data-audio="first"]')) {
+          article.insertBefore(renderAudioCard(slug, 'first'), slots.first);
+        }
+        if (slots.aaa.parentNode === article && !article.querySelector('[data-audio="second"]')) {
+          article.insertBefore(renderAudioCard(slug, 'second'), slots.aaa.nextSibling);
+        }
       } catch (error) { /* the page keeps the lesson without the player */ }
     });
   }
@@ -1449,6 +1562,7 @@
 
     var cards;
     var quiz;
+    var listenSlots = null;
     if (keywordSections.length) {
       var keywords = parseKeywords(keywordSections);
       cards = buildNewsDrillCards(newsSections, keywords);
@@ -1457,6 +1571,7 @@
       var five = parseFiveStep(lesson);
       cards = buildFiveStepCards(five);
       quiz = fiveStepQuizModel(five);
+      listenSlots = fiveStepListenSlots(cards, five);
     } else {
       cards = buildFourStepCards(lesson);
       quiz = legacyQuizModel(lesson);
@@ -1469,16 +1584,11 @@
     else if (warmup) article.appendChild(warmup);
     cards.forEach(function (card) { if (card) article.appendChild(card); });
 
-    // 2026-12-30: the AAA dialogue recording sits right under STEP 5 on a
-    // small-talk day that has one. The file is probed first, so older days and
-    // business cards (Message House) draw no player.
-    for (var ci = 0; ci < cards.length; ci += 1) {
-      var cardNode = cards[ci];
-      if (cardNode && cardNode.getAttribute('data-step') === '5' && !cardNode.classList.contains('is-message-house')) {
-        mountAudio(article, cardNode);
-        break;
-      }
-    }
+    // 2026-12-30: on a small-talk day with a recording, the same mp3 is heard
+    // twice — "먼저 들어보기" above STEP 1 and "다시 들어보기" under the AAA
+    // card. The file is probed once; older days and the business Message House
+    // card carry no slot, so they draw no player.
+    if (listenSlots) mountAudio(article, listenSlots);
 
     // LEVEL UP sits under STEP 5 (2026-11-30); a day without one adds nothing.
     if (levelUpSection) {
@@ -1516,13 +1626,37 @@
   }
 
   function buildFiveStepCards(five) {
+    if (five.messageHouse) {
+      // Business Message House keeps its five-step shape (no change).
+      return [
+        renderWords(five.words),
+        renderSentences(five.korean, 2, 'rmdt-sentences', 'rmdt-sentence-text'),
+        renderOrder(five.order),
+        renderSentences(five.english, 4, 'rmdt-english', 'rmdt-english-text'),
+        renderAaa(five.aaa, { korean: five.korean, english: five.english }, MESSAGE_HOUSE_INFO)
+      ];
+    }
+    // 2026-12-30 small-talk: STEP 1 KEY WORDS → STEP 2 SENTENCE BUILDER →
+    // STEP 3 AAA IN ACTION. No gaps in the numbering, no duplicated lists.
     return [
       renderWords(five.words),
-      renderSentences(five.korean, 2, 'rmdt-sentences', 'rmdt-sentence-text'),
-      renderOrder(five.order),
-      renderSentences(five.english, 4, 'rmdt-english', 'rmdt-english-text'),
-      renderAaa(five.aaa, { korean: five.korean, english: five.english }, five.messageHouse ? MESSAGE_HOUSE_INFO : STEP_INFO[5])
+      renderBuilder(five),
+      renderAaa(five.aaa, { korean: five.korean, english: five.english }, AAA_INFO, 3)
     ];
+  }
+
+  /** Where the two listening cards go: above STEP 1 and right under AAA. */
+  function fiveStepListenSlots(cards, five) {
+    if (!five || five.messageHouse) return null;
+    var first = null;
+    var aaa = null;
+    cards.forEach(function (card) {
+      if (!card) return;
+      if (card.getAttribute('data-step') === '1') first = card;
+      if (card.classList.contains('is-aaa')) aaa = card;
+    });
+    if (!first || !aaa) return null;
+    return { first: first, aaa: aaa };
   }
 
   // --- quiz models (the quiz engine reads these, never the DOM again) -------
@@ -1543,7 +1677,7 @@
       keywords: [],
       aaa: five.aaa.steps,
       wordLabel: 'STEP 1 · KEY WORDS',
-      blankLabel: five.messageHouse ? 'STEP 5 · MESSAGE HOUSE' : 'STEP 4 · ENGLISH SENTENCES'
+      blankLabel: five.messageHouse ? 'STEP 5 · MESSAGE HOUSE' : 'STEP 2 · SENTENCE BUILDER'
     };
   }
 

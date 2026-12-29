@@ -97,19 +97,20 @@ Wix CMS 컬렉션 `RyanDailyTalkContent`의 `contentRich`(리치 텍스트)를 �
 `<COMMIT_SHA>`는 이 파일이 들어 있는 커밋입니다. 스타일을 고칠 때는 커밋을 올리고
 스니펫의 SHA만 바꿉니다(커밋 고정 URL이라 캐시가 안전합니다).
 
-현재 라이브(2026-12-13):
+현재 라이브(2026-12-30):
 
 | 파일 | 스니펫 | SHA |
 | --- | --- | --- |
-| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 5단계 + Message House + LEVEL UP + 3줄 AAA·일러스트 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `304f0f1bde9840835f86133d7da074c7d9a9858a` |
-| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `304f0f1bde9840835f86133d7da074c7d9a9858a` |
+| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 5단계 + Message House + LEVEL UP + 3줄 AAA·일러스트 + 대화 음성 카드 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `3fa9b72affde6280ca581cae5867cd748d28180b` |
+| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 대화 음성 카드 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `3fa9b72affde6280ca581cae5867cd748d28180b` |
 
-직전 라이브 SHA(2026-12-06)는 `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715`이다.
+직전 라이브 SHA(2026-12-13~12-29)는 `b6b93b8bdd5b27fb381dd7c99cd4156f027a422c`이고, 그 전
+SHA(2026-12-06)는 `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715`이다.
 
-2026-12-13 워밍업·복습 퀴즈가 들어간 커밋은 `b6b93b8bdd5b27fb381dd7c99cd4156f027a422c`
-(`claude/daily-talk-go-live`)이고, jsDelivr에서 200으로 올라오는 것을 확인했다. 위 두 스니펫의
-SHA를 이 커밋으로 바꾸면 라이브에 나타난다(작업 당시 대시보드는 다른 작업이 사용 중이라
-SHA 교체는 별도로 한다).
+2026-12-30 대화 음성 카드가 들어간 커밋은 `3fa9b72affde6280ca581cae5867cd748d28180b`
+(`claude/daily-talk-go-live`)이고, 두 스니펫의 SHA를 이 커밋으로 바꿔 실제 라이브에서 재생·0.8x·
+화자 대본까지 확인했다. 그 뒤의 커밋은 문서뿐이며, 음성 mp3는 스니펫 SHA가 아니라 브랜치를
+읽으므로 새 날의 음성을 올려도 스니펫을 다시 바꾸지 않는다.
 
 스니펫 이름(`RM Daily Talk · 기사 4단계 카드`)은 2026-11-20 5단계 개편, 2026-11-21 비즈니스
 Message House 개편, 같은 날 비즈니스 뉴스 카드 개편 뒤에도 바꾸지 않고 SHA만 올렸습니다. 이 스니펫 하나가

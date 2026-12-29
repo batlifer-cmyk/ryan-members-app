@@ -90,7 +90,9 @@ const FIVE_STEP_ITEM = {
 /**
  * 2026-12-30 05:05: the 12/29 ③ as it was published — the CMS lists a
  * question's pieces as 한다 → 누가 → 무엇을 → 어떻게. The renderer must put the
- * question word (의문사) first: 어떻게(뭐 하면서) → 한다 → 누가 → 무엇을.
+ * question in ENGLISH question order (corrected 06:10): 의문사(뭐 하면서) →
+ * 조동사(do) → 누가(그쪽은) → 한다(보내요) → 무엇을(새해를) — the main verb never
+ * jumps in front of the subject.
  */
 function withThirdRow(third) {
   const rows = JSON.parse(FIVE_STEP_ITEM.wordOrderJson);
@@ -140,6 +142,32 @@ const WH_SUBJECT_QUESTION_ITEM = withThirdRow({
     { role: '언제', text: '올해' }
   ],
   en: "What's one thing you're proud of this year?"
+});
+
+// 12/04: a Yes/No question with be — English puts be before the subject (Are you →
+// 한다 → 누가), unlike "Do you..." which puts the subject after do.
+const BE_YESNO_QUESTION_ITEM = withThirdRow({
+  ko: '당신은 마음을 열기까지 시간을 오래 들이는 편인가요?',
+  order: [
+    { role: '한다', text: '당신은 그런 사람인가요' },
+    { role: '누가', text: '당신은' },
+    { role: '무엇을', text: '시간을 들이는' },
+    { role: '언제', text: '마음을 열기까지' }
+  ],
+  en: 'Are you someone who takes time to open up?'
+});
+
+// 12/13: a WH question with do after the question word — "Where do you..." —
+// 의문사 → 조동사(do) → 누가 → 한다 → 나머지.
+const WHERE_DO_QUESTION_ITEM = withThirdRow({
+  ko: '요즘은 어디에 자주 와져요?',
+  order: [
+    { role: '어디서', text: '어디에' },
+    { role: '한다', text: '자주 와져요' },
+    { role: '누가', text: '선생님은' },
+    { role: '언제', text: '요즘은' }
+  ],
+  en: 'Where do you keep ending up these days?'
 });
 
 /** A business card: same five steps, step 5 is a Message House. */
@@ -447,13 +475,18 @@ function texts(root, selector) {
   await wait(600);
   const whDoc = whPage.window.document;
 
-  check('a WH question ③ moves the question-word chip to the front (12/29 How question)', () => {
+  check('a WH do question ③ reads 의문사 → 조동사(do) → 누가 → 한다 → 무엇을 (12/29 How question)', () => {
     const card = whDoc.querySelector('.rmdt-card[data-step="2"]');
     const row = card.querySelector('.rmdt-builder-row[data-index="2"]');
     const roles = texts(row, '.rmdt-chip-role').join('/');
-    if (roles !== '어떻게/한다/누가/무엇을') throw new Error('roles: ' + roles);
+    if (roles !== '어떻게/조동사/누가/한다/무엇을') throw new Error('roles: ' + roles);
     const pieces = texts(row, '.rmdt-chip-text').join('/');
-    if (pieces !== '뭐 하면서/보내요/그쪽은/새해를') throw new Error('pieces: ' + pieces);
+    if (pieces !== '뭐 하면서/do/그쪽은/보내요/새해를') throw new Error('pieces: ' + pieces);
+    // The main verb (한다) comes AFTER the subject — never "How ring in you..."
+    const roleList = texts(row, '.rmdt-chip-role');
+    if (roleList.indexOf('한다') < roleList.indexOf('누가')) throw new Error('한다 before 누가: ' + roles);
+    if (row.querySelectorAll('.rmdt-chip').length !== 5) throw new Error('chips: ' + row.querySelectorAll('.rmdt-chip').length);
+    if (row.querySelectorAll('.rmdt-chip-sep').length !== 4) throw new Error('separators');
     if (row.querySelector('.rmdt-builder-en').textContent.trim() !== 'How do you usually ring in the new year?') {
       throw new Error('en: ' + row.querySelector('.rmdt-builder-en').textContent);
     }
@@ -471,25 +504,48 @@ function texts(root, selector) {
 
   const whatPage = renderPage(WHAT_QUESTION_ITEM, '[Small Talk] 주말 텐션');
   await wait(600);
-  check('a What question ③ finds the question word inside a later chip and leads with it', () => {
+  check('a What question ③ with the question word as subject (What gets...) leads with 의문사 then 한다', () => {
     const row = whatPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
     const roles = texts(row, '.rmdt-chip-role').join('/');
     if (roles !== '어떻게/한다/누가/언제') throw new Error('roles: ' + roles);
     const pieces = texts(row, '.rmdt-chip-text').join('/');
     if (pieces !== '뭐 하면서/올라가요/텐션이/이번 주말에는') throw new Error('pieces: ' + pieces);
+    if (row.querySelector('.rmdt-chip-role').textContent.trim() !== '어떻게') throw new Error('no 조동사 chip for a subject question');
   });
   whatPage.window.close();
 
   const yesNoPage = renderPage(YESNO_QUESTION_ITEM, '[Small Talk] 추운 날씨');
   await wait(600);
-  check('a Yes/No question ③ puts 한다 first, then 누가', () => {
+  check('a Yes/No "Do you..." question ③ reads 조동사(do) → 누가 → 한다 → 무엇을', () => {
     const row = yesNoPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
     const roles = texts(row, '.rmdt-chip-role').join('/');
-    if (roles !== '한다/누가/무엇을') throw new Error('roles: ' + roles);
+    if (roles !== '조동사/누가/한다/무엇을') throw new Error('roles: ' + roles);
     const pieces = texts(row, '.rmdt-chip-text').join('/');
-    if (pieces !== '좋아하세요/당신은/추운 날씨를') throw new Error('pieces: ' + pieces);
+    if (pieces !== 'do/당신은/좋아하세요/추운 날씨를') throw new Error('pieces: ' + pieces);
   });
   yesNoPage.window.close();
+
+  const beYesNoPage = renderPage(BE_YESNO_QUESTION_ITEM, '[Small Talk] 마음을 여는 시간');
+  await wait(600);
+  check('a Yes/No "Are you..." question ③ puts 한다 first, then 누가', () => {
+    const row = beYesNoPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
+    const roles = texts(row, '.rmdt-chip-role').join('/');
+    if (roles !== '한다/누가/무엇을/언제') throw new Error('roles: ' + roles);
+    const pieces = texts(row, '.rmdt-chip-text').join('/');
+    if (pieces !== '당신은 그런 사람인가요/당신은/시간을 들이는/마음을 열기까지') throw new Error('pieces: ' + pieces);
+  });
+  beYesNoPage.window.close();
+
+  const whereDoPage = renderPage(WHERE_DO_QUESTION_ITEM, '[Small Talk] 와져요');
+  await wait(600);
+  check('a Where do question ③ reads 어디서 → 조동사(do) → 누가 → 한다 → 언제', () => {
+    const row = whereDoPage.window.document.querySelector('.rmdt-card[data-step="2"] .rmdt-builder-row[data-index="2"]');
+    const roles = texts(row, '.rmdt-chip-role').join('/');
+    if (roles !== '어디서/조동사/누가/한다/언제') throw new Error('roles: ' + roles);
+    const pieces = texts(row, '.rmdt-chip-text').join('/');
+    if (pieces !== '어디에/do/선생님은/자주 와져요/요즘은') throw new Error('pieces: ' + pieces);
+  });
+  whereDoPage.window.close();
 
   const whSubjectPage = renderPage(WH_SUBJECT_QUESTION_ITEM, '[Small Talk] 올해 잘한 것');
   await wait(600);

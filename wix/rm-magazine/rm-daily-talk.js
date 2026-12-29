@@ -74,7 +74,7 @@
   };
   var KEYWORD_SUB = '표현 + 드릴 2문장';
   var MARKS = '①②③④';
-  var ROLE_LABELS = { '누가': '누가', '한다': '한다', '무엇을': '무엇을', '어디서': '어디서', '언제': '언제', '어떻게': '어떻게' };
+  var ROLE_LABELS = { '누가': '누가', '한다': '한다', '무엇을': '무엇을', '어디서': '어디서', '언제': '언제', '어떻게': '어떻게', '조동사': '조동사' };
   var CTA_LINKS = {
     signup: 'https://www.ryanmembers.com/?dailytalk=1',
     kakao: 'https://pf.kakao.com/_xkFxexfX/friend'
@@ -541,11 +541,6 @@
     return card;
   }
 
-  var WH_START = /^\s*(what|where|when|why|who|whom|whose|which|how)\b/i;
-  // A WH question whose question word is the subject ("What's one thing you're
-  // proud of?" = 스스로 잘했다 싶은 거 있어요?): the 누가 piece itself is the
-  // question word, so it leads when no separate question-word chip exists.
-  var WH_SUBJECT_START = /^\s*(what'?s|what\s+(?:is|are|was|were)|who'?s|who\s+(?:is|are)|whose|which\b[^?]*\b(?:is|are|was|were))\b/i;
   // For a WH-question, which piece carries the question word (의문사) that
   // English puts first: the role to look for and the Korean word forms it can
   // take. who/whose prefer a 누구 text over the plain 누가 subject.
@@ -560,53 +555,157 @@
     whom: { role: '누가', text: /(누구|누가|뉘)/, textFirst: true },
     whose: { role: '누가', text: /(누구|누가|뉘)/, textFirst: true }
   };
+  var WH_WORD = /^(what|where|when|why|who|whom|whose|which|how)(?:'s|'re)?$/;
+  var DO_AUX = /^(do|does|did|don't|doesn't|didn't)$/;
+  var BE_AUX = /^(am|is|are|was|were|isn't|aren't|wasn't|weren't)$/;
+  var MODAL_AUX = /^(have|has|had|haven't|hasn't|hadn't|can|could|will|would|shall|should|may|might|must|can't|couldn't|won't|wouldn't|shouldn't|ought)$/;
 
   function isQuestionSentence(korean, english) {
     return /[?？]\s*$/.test(String(english || '').trim()) || /[?？]\s*$/.test(String(korean || '').trim());
   }
 
-  function movePieceToFront(pieces, at) {
-    if (at <= 0) return pieces.slice();
-    return [pieces[at]].concat(pieces.slice(0, at), pieces.slice(at + 1));
+  function questionTokens(english) {
+    return String(english || '').trim()
+      .replace(/[\u201c\u201d\u2018\u2019"()\[\]]/g, ' ')
+      .replace(/[?!.,;:]+\s*$/g, '')
+      .split(/\s+/)
+      .map(function (word) { return word.toLowerCase().replace(/^[^a-z0-9']+/, '').replace(/[^a-z0-9']+$/, ''); })
+      .filter(Boolean);
   }
 
   /**
-   * English question order for ③ (2026-12-30). The published CMS text lists a
-   * question's pieces as 한다 → 누가 ("한다: 보내요 / 누가: 그쪽은 / 무엇을: 새해를
-   * / 어떻게: 뭐 하면서"), but English asks a question word first: "How do you
-   * usually ring in the new year?" reads 어떻게(뭐 하면서) → 한다 → 누가 → 무엇을.
-   * The card reorders the pieces it already has and never touches a statement.
-   *   - WH-question (What/Where/When/Why/Who/How/Which): the question-word piece leads.
-   *   - Yes/No question (Do/Are/Have/Can/Will ...): the verb (한다) leads.
+   * How English builds the question (2026-12-30 06:10). Korean lumps do/does/did,
+   * be and modal verbs into one 한다 chip, so the English word itself tells us
+   * where the subject goes:
+   *   - do family (do/does/did): the main verb is the bare verb, so English puts
+   *     the subject straight after do: "How do you ring in..." = How → do → you
+   *     → ring → ...; "Does tipping make..." = Does → tipping → make → ...
+   *   - be / modal / have family: the verb (한다) itself moves before the subject:
+   *     "Are you..." = Are → you → ...; "Can you..." = Can → you → ...
+   *   - WH word fused with be (What's / Who's) or a WH word followed by a bare
+   *     verb ("What gets your energy up"): the question word is the subject, so
+   *     the 누가 piece leads, then 한다.
+   */
+  function englishQuestionShape(english) {
+    var words = questionTokens(english);
+    var none = { wh: '', family: '', subjectWh: false, auxWord: '' };
+    if (!words.length) return none;
+    var head = words[0];
+    var whMatch = WH_WORD.exec(head);
+    if (whMatch) {
+      var wh = whMatch[1];
+      if (head.indexOf("'") !== -1) return { wh: wh, family: 'fused', subjectWh: true, auxWord: '' };
+      // The operator may follow a noun phrase: "Which side do you like...",
+      // "What new slang did you hear..." — look for it in the next few words.
+      for (var k = 1; k < words.length && k <= 5; k += 1) {
+        var next = words[k];
+        if (DO_AUX.test(next)) return { wh: wh, family: 'do', subjectWh: false, auxWord: next };
+        if (BE_AUX.test(next) || MODAL_AUX.test(next)) return { wh: wh, family: 'verb', subjectWh: false, auxWord: next };
+      }
+      // No operator: the question word itself is the subject ("What gets...", "What made...")
+      return { wh: wh, family: 'subject', subjectWh: true, auxWord: '' };
+    }
+    if (DO_AUX.test(head)) return { wh: '', family: 'do', subjectWh: false, auxWord: head };
+    if (BE_AUX.test(head) || MODAL_AUX.test(head)) return { wh: '', family: 'verb', subjectWh: false, auxWord: head };
+    return none;
+  }
+
+  function findQuestionPieceIndex(pieces, wh) {
+    var rule = WH_CHIP_RULES[wh];
+    if (!rule) return -1;
+    var i;
+    if (rule.textFirst) {
+      for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) return i; }
+    }
+    for (i = 0; i < pieces.length; i += 1) { if (pieces[i].role === rule.role) return i; }
+    for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) return i; }
+    return -1;
+  }
+
+  function roleIndex(pieces, role) {
+    for (var i = 0; i < pieces.length; i += 1) { if (pieces[i].role === role) return i; }
+    return -1;
+  }
+
+  /** Pick the named pieces first (in that order), then the rest untouched. */
+  function leadPieces(pieces, firstIndices) {
+    var used = {};
+    var out = [];
+    firstIndices.forEach(function (at) {
+      if (at < 0 || at >= pieces.length || used[at]) return;
+      used[at] = true;
+      out.push(pieces[at]);
+    });
+    pieces.forEach(function (piece, at) { if (!used[at]) out.push(piece); });
+    return out;
+  }
+
+  function auxChip(word) {
+    return { role: '조동사', text: word };
+  }
+
+  /**
+   * English question order for ③ (2026-12-30, corrected 06:10). The CMS lists a
+   * question's pieces roughly as 한다 → 누가, and v2.1 put 한다 before 누가 for
+   * every question — "How do you ring..." came out 어떻게 → 한다(보내요) →
+   * 누가(그쪽은) → 무엇을, the wrong "How ring in you..." order. Now the English
+   * question itself decides:
+   *   - WH + do/does/did: 의문사 → 조동사(do/does/did) → 누가(주어) → 한다(본동사) → 나머지
+   *   - WH + be/modal/have: 의문사 → 한다 → 누가 → 나머지
+   *   - WH + bare verb, or What's/Who's (question word is the subject): 누가/의문사 → 한다 → 나머지
+   *   - Yes/No + do/does/did: 조동사(do/does/did) → 누가 → 한다 → 나머지
+   *   - Yes/No + be/modal/have: 한다 → 누가 → 나머지
+   * The do/does/did chip is the one word Korean never says, so the card adds it
+   * as a small 조동사 chip in the exact place English puts it. Statements are
+   * never touched.
    */
   function questionOrderPieces(pieces, korean, english) {
     if (!pieces || pieces.length < 2) return pieces ? pieces.slice() : [];
     if (!isQuestionSentence(korean, english)) return pieces.slice();
-    var wh = WH_START.exec(String(english || '').trim());
-    if (wh) {
-      var rule = WH_CHIP_RULES[wh[1].toLowerCase()];
-      var hit = -1;
-      var i;
-      if (rule) {
-        if (rule.textFirst) {
-          for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) { hit = i; break; } }
-        }
-        if (hit === -1) {
-          for (i = 0; i < pieces.length; i += 1) { if (pieces[i].role === rule.role) { hit = i; break; } }
-        }
-        if (hit === -1) {
-          for (i = 0; i < pieces.length; i += 1) { if (rule.text.test(pieces[i].text)) { hit = i; break; } }
-        }
+    var shape = englishQuestionShape(english);
+    var who = roleIndex(pieces, '누가');
+    var does = roleIndex(pieces, '한다');
+
+    if (shape.wh) {
+      var qAt;
+      if (shape.family === 'fused') {
+        // What's / Who's: the question word is fused with be; the 누가 piece is the subject it asks about.
+        qAt = who !== -1 ? who : findQuestionPieceIndex(pieces, shape.wh);
+        return leadPieces(pieces, [qAt, does, who]);
       }
-      if (hit === -1 && WH_SUBJECT_START.test(String(english || '').trim())) {
-        for (i = 0; i < pieces.length; i += 1) { if (pieces[i].role === '누가') { hit = i; break; } }
+      if (shape.family === 'subject') {
+        // "What gets your energy up..." — no do-support. If a separate question-word piece
+        // exists, it leads; when the 누가 piece itself is the question word, 누가 leads.
+        qAt = findQuestionPieceIndex(pieces, shape.wh);
+        if (qAt !== -1 && qAt !== who) return leadPieces(pieces, [qAt, does, who]);
+        return leadPieces(pieces, [who, does]);
       }
-      if (hit > 0) return movePieceToFront(pieces, hit);
-      if (hit === 0) return pieces.slice();
+      qAt = findQuestionPieceIndex(pieces, shape.wh);
+      if (shape.family === 'do') {
+        var ledDoWh;
+        if (qAt === -1 || qAt === who) {
+          // No separate question-word piece ("What do you do..."): the 누가 piece
+          // holds the question word, so just 조동사 → 누가 → 한다 → 나머지.
+          ledDoWh = leadPieces(pieces, [who, does]);
+          if (shape.auxWord) ledDoWh.unshift(auxChip(shape.auxWord));
+          return ledDoWh;
+        }
+        // 의문사 → 조동사(do/does/did) → 누가(주어) → 한다(본동사) → 나머지
+        ledDoWh = leadPieces(pieces, [qAt, who, does]);
+        if (shape.auxWord) ledDoWh.splice(1, 0, auxChip(shape.auxWord));
+        return ledDoWh;
+      }
+      // be / modal / have — the verb itself comes right after the question word
+      return leadPieces(pieces, [qAt, does, who]);
     }
-    var does = -1;
-    for (var d = 0; d < pieces.length; d += 1) { if (pieces[d].role === '한다') { does = d; break; } }
-    return does > 0 ? movePieceToFront(pieces, does) : pieces.slice();
+
+    if (shape.family === 'do') {
+      var ledDo = leadPieces(pieces, [who, does]);
+      if (shape.auxWord) ledDo.unshift(auxChip(shape.auxWord));
+      return ledDo;
+    }
+    // Yes/No with be / modal / have (or an unreadable question): 한다 → 누가 → rest
+    return leadPieces(pieces, [does, who]);
   }
 
   /** The role chips of one word-order row (STEP 2 builder, and the business Message House card). */

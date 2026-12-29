@@ -41,10 +41,14 @@
  *          in the order English says them (누가 / 한다 / 무엇을 / 어디서 /
  *          언제 / 어떻게). ① and ② are statements, so they read 누가 → 한다;
  *          ③ is the question back to the other person, so it reads in English
- *          question order (2026-12-30 05:05): a WH-question (What / Where /
- *          When / Why / Who / How / Which) puts the question word first
- *          (무엇을 · 어디서 · 언제 · 어떻게 → 한다 → 누가 → 나머지), and a
- *          Yes/No question reads 한다 → 누가 → 나머지. A clause or phrase is
+ *          question order (2026-12-30 06:10, corrected): a WH-question puts
+ *          the question word first, and the verb follows the rule of the
+ *          English question itself — do/does/did: 의문사 → 누가 → 한다 → 나머지
+ *          ("How do you ring…" = How → do → you → ring); be/modal/have:
+ *          의문사 → 한다 → 누가 → 나머지; a Yes/No do-question reads 누가 →
+ *          한다 → 나머지 and a Yes/No be/modal question 한다 → 누가 → 나머지.
+ *          (The renderer adds the small 조동사 do/does/did chip in its place.)
+ *          A clause or phrase is
  *          ONE piece, never half in 어디서 and half in 언제, and inside a
  *          clause piece the Korean words read in the clause's own English
  *          order (언제 / 내가 있다 실내).
@@ -223,12 +227,17 @@ var RM_DAILY_TALK_NEWS = Object.freeze({
  * 언제 (when) / 어떻게 (how).
  *
  * A statement (① and ②) reads 누가 → 한다; the question back (③) reads in
- * English question order. A WH-question opens with its question word —
- * "What do you usually do on a rainy day?" is 무엇을/무엇을, 한다/하나요,
- * 누가/당신, 언제/보통 비 오는 날에, and "How do you usually ring in the new
- * year?" is 어떻게/뭐 하면서, 한다/보내요, 누가/그쪽은, 무엇을/새해를 — and a
- * Yes/No question starts with 한다 — "Do you enjoy winter?" is 한다/즐기나요,
- * 누가/당신은, 무엇을/겨울을.
+ * English question order. A WH-question opens with its question word, then the
+ * main verb stays AFTER the subject when English uses do/does/did — "What do
+ * you usually do on a rainy day?" is 무엇을/무엇을, 누가/당신, 한다/하나요,
+ * 언제/보통 비 오는 날에, and "How do you usually ring in the new year?" is
+ * 어떻게/뭐 하면서, 누가/그쪽은, 한다/보내요, 무엇을/새해를 (never 한다 before
+ * 누가 — that read "How ring in you the new year"). With be / can / will /
+ * have the verb comes right after the question word: "What are you looking for
+ * today?" is 무엇을/뭐, 한다/찾고 계세요, 언제/오늘. A Yes/No question reads
+ * 누가 → 한다 with do/does/did ("Do you enjoy winter?" is 누가/당신은,
+ * 한다/즐기나요, 무엇을/겨울을) and 한다 → 누가 with be/can/have ("Are you the
+ * type…?" is 한다/…, 누가/당신은, …).
  *
  * The cut runs between meaning blocks, never through one: a whole clause or
  * phrase (when I'm indoors, because it was cold, on a rainy day) is a single
@@ -1329,10 +1338,10 @@ function buildSmallTalkPrompt_(options) {
     '③ Ask asks the other person a fitting question on the same topic and hands the turn over — never today\'s question said again.',
     'Step 3 English word order: the same three Korean sentences, cut into meaning pieces and rearranged into English word order',
     '(누가 / 한다 / 무엇을 / 어디서 / 언제 / 어떻게), so the learner stops translating word for word from Korean.',
-    'A statement (① and ②) reads 누가 → 한다. The question back (③) reads in English question order:',
-    'a WH-question (What / Where / When / Why / Who / How / Which) always opens with the piece that carries its question word —',
-    '무엇을 · 어디서 · 언제 · 어떻게 first — then 한다 → 누가 → the rest.',
-    'A Yes/No question (Do you / Are you / Have you / Can you) starts with 한다 → 누가 → the rest.',
+    'A statement (① and ②) reads 누가 → 한다. The question back (③) reads in ENGLISH question order:',
+    'a WH-question always opens with the piece that carries its question word, then do/does/did keeps the main verb AFTER the subject —',
+    '의문사 → 누가 → 한다 → the rest (how do you ring… = 어떻게 · 누가 · 한다), and a Yes/No do-question reads 누가 → 한다 → the rest;',
+    'be / can / will / have puts the verb BEFORE the subject — 의문사 → 한다 → 누가 → the rest, and a Yes/No question reads 한다 → 누가.',
     'The cut always falls between meaning blocks: a whole clause or phrase (when I\'m indoors, because it was cold, on a rainy day) stays ONE piece,',
     'never split in half across two roles, and inside that piece the Korean words are read the way English says the clause.',
     'Keep each chip short enough to read in one glance (about 12 Korean syllables or fewer): a long clause that runs past that',
@@ -1454,15 +1463,23 @@ function buildSmallTalkPrompt_(options) {
     '  Use ' + RM_DAILY_TALK_GEN.MIN_ORDER_PIECES + '-' + RM_DAILY_TALK_GEN.MAX_ORDER_PIECES + ' pieces and always include 누가 and 한다.',
     '  The piece order follows the kind of sentence:',
     '  - ① and ② are statements: 누가 → 한다 → 무엇을 → 어디서 → 언제 → 어떻게.',
-    '  - ③ is the question back to the other person — never lay ③ out like a statement.',
-    '    A WH-question (What / Where / When / Why / Who / How / Which) ALWAYS opens with the piece that holds the question word:',
-    '    무엇을 · 어디서 · 언제 · 어떻게 (or the 누가 piece when it holds 누구/무엇) → 한다 → 누가 → 나머지.',
-    '    Example: "What do you usually do on a rainy day?" → 무엇을/무엇을, 한다/하나요, 누가/당신, 언제/보통 비 오는 날에.',
-    '    Example: "How do you usually ring in the new year?" → 어떻게/뭐 하면서, 한다/보내요, 누가/그쪽은, 무엇을/새해를.',
-    '    Example: "Which do you like more, dogs or cats?" → 무엇을/어느 쪽을, 한다/더 좋아해요, 누가/그쪽은.',
-    '    Never start a WH-question with 한다 or 누가, and never leave the question-word piece at the end.',
-    '    A Yes/No question (Do you / Are you / Have you / Can you) starts with 한다: 한다 → 누가 → 무엇을 · 어디서 · 언제 · 어떻게.',
-    '    Example: "Do you enjoy winter?" → 한다/즐기나요, 누가/당신은, 무엇을/겨울을.',
+    '  - ③ is the question back to the other person — never lay ③ out like a statement. Lay it out in ENGLISH question order,',
+    '    which depends on how the English question is built:',
+    '    · WH + do/does/did (How do you…, What did your family…, Where do you…): 의문사 → 누가(주어) → 한다(본동사) → 나머지.',
+    '      Example: "How do you usually ring in the new year?" → 어떻게/뭐 하면서, 누가/그쪽은, 한다/보내요, 무엇을/새해를.',
+    '      Example: "What do you usually do on a rainy day?" → 무엇을/무엇을, 누가/당신, 한다/하나요, 언제/보통 비 오는 날에.',
+    '      Example: "Where do you keep ending up these days?" → 어디서/어디에, 누가/선생님은, 한다/자주 와져요, 언제/요즘은.',
+    '      NEVER put 한다 in front of 누가 for a do/does/did question: "How do you…" is How → do → you → ring, not "How ring in you".',
+    '    · WH + be / can / will / have (What are you…, Can you…): 의문사 → 한다(be/조동사) → 누가(주어) → 나머지.',
+    '      Example: "What are you looking for today?" → 무엇을/뭐, 한다/찾고 계세요, 언제/오늘.',
+    '    · Yes/No + do/does/did (Do you…, Did your parents…, Does tipping…): 누가(주어) → 한다(본동사) → 나머지.',
+    '      Example: "Do you like cold weather?" → 누가/당신은, 한다/좋아하세요, 무엇을/추운 날씨를.',
+    '    · Yes/No + be / can / will / have (Are you…, Can you…, Have you…): 한다(be/조동사) → 누가(주어) → 나머지.',
+    '      Example: "Are you someone who takes time to open up?" → 한다/당신은 그런 사람인가요, 누가/당신은, 무엇을/시간을 들이는, 언제/마음을 열기까지.',
+    '    · WH whose question word is the subject (What\'s one thing…, What gets your energy up…): 누가/의문사 → 한다 → 나머지.',
+    '      Example: "What\'s one thing you\'re proud of this year?" → 누가/스스로 제일 잘했다 싶은 거, 한다/있어요, 언제/올해.',
+    '    Never leave the question-word piece at the end, and never start a WH-question with 한다 when the question word is elsewhere.',
+    '    Do NOT write a 조동사 piece yourself — the card adds the small do/does/did chip in its English place.',
     '  Keep every chip short enough to read in one glance (about 12 Korean syllables or fewer). When a clause would run longer,',
     '  cut between its meaning blocks (a time, place or purpose block apart from the object) so it becomes two shorter chips — never mid-phrase.',
     '  Never use the "/" character inside a piece.',
@@ -2322,6 +2339,45 @@ function validateDailyTalkWords_(rows, fail) {
   });
 }
 
+/**
+ * How English builds a question, from its first words (2026-12-30 06:10). Korean
+ * folds do/does/did, be and modal verbs into the single 한다 chip, so the
+ * English itself decides where the subject goes:
+ *   - do  : do/does/did (also after a WH noun phrase: "Which side do you…")
+ *   - verb: be (is/are/was/were) or a modal/have after the WH word
+ *   - fused: What's / Who's (question word fused with be)
+ *   - subject: a WH word followed by a bare verb ("What gets your energy up")
+ *   - ''   : a Yes/No question with be/modal/have ("Are you…", "Can you…")
+ */
+function dailyTalkQuestionShape_(english) {
+  var tokens = String(english || '').trim()
+    .replace(/[\u201c\u201d\u2018\u2019"()\[\]]/g, ' ')
+    .replace(/[?!.,;:]+\s*$/g, '')
+    .split(/\s+/)
+    .map(function (word) { return word.toLowerCase().replace(/^[^a-z0-9']+/, '').replace(/[^a-z0-9']+$/, ''); })
+    .filter(Boolean);
+  var shape = { wh: '', family: '', auxWord: '' };
+  if (!tokens.length) return shape;
+  var DO = /^(do|does|did|don't|doesn't|didn't)$/;
+  var BE = /^(am|is|are|was|were|isn't|aren't|wasn't|weren't)$/;
+  var MODAL = /^(have|has|had|haven't|hasn't|hadn't|can|could|will|would|shall|should|may|might|must|can't|couldn't|won't|wouldn't|shouldn't|ought)$/;
+  var head = tokens[0];
+  var wh = /^(what|where|when|why|who|whom|whose|which|how)(?:'s|'re)?$/.exec(head);
+  if (wh) {
+    shape.wh = wh[1];
+    if (head.indexOf("'") !== -1) { shape.family = 'fused'; return shape; }
+    for (var k = 1; k < tokens.length && k <= 5; k += 1) {
+      if (DO.test(tokens[k])) { shape.family = 'do'; shape.auxWord = tokens[k]; return shape; }
+      if (BE.test(tokens[k]) || MODAL.test(tokens[k])) { shape.family = 'verb'; shape.auxWord = tokens[k]; return shape; }
+    }
+    shape.family = 'subject';
+    return shape;
+  }
+  if (DO.test(head)) { shape.family = 'do'; shape.auxWord = head; return shape; }
+  if (BE.test(head) || MODAL.test(head)) { shape.family = 'verb'; shape.auxWord = head; return shape; }
+  return shape;
+}
+
 /** STEP 2-4: three sentences, each Korean -> English word order -> English. */
 function validateDailyTalkSentences_(rows, fail) {
   var list = Array.isArray(rows) ? rows : [];
@@ -2364,27 +2420,38 @@ function validateDailyTalkSentences_(rows, fail) {
       var who = roleIndex.indexOf(0);
       var does = roleIndex.indexOf(1);
       // ① and ② are statements and read 누가 -> 한다. ③ is the question back to
-      // the other person and reads in English question order (2026-12-30 05:05):
-      //   - a WH-question (What/Where/When/Why/Who/How/Which) opens with the piece
-      //     that holds the question word: 무엇을 · 어디서 · 언제 · 어떻게 → 한다 → 누가 → 나머지
-      //   - a Yes/No question (Do you / Are you / Have you / Can you) opens with 한다.
-      // So every question still puts 한다 before 누가, and a WH-question's
-      // question-word piece may not sit behind 한다/누가.
+      // the other person and reads in ENGLISH question order (2026-12-30 06:10;
+      // v2.1's "한다 before 누가 for every question" made "How ring in you…"):
+      //   - WH + do/does/did: 의문사 → 누가 → 한다 → 나머지 (the main verb stays AFTER the subject)
+      //   - WH + be/modal/have: 의문사 → 한다 → 누가 → 나머지
+      //   - Yes/No + do/does/did: 누가 → 한다 → 나머지
+      //   - Yes/No + be/modal/have: 한다 → 누가 → 나머지
+      //   - What's/Who's (fused) : 누가 → 한다 → 나머지
+      //   - WH whose question word is the subject ("What gets…"): 의문사/누가 → 한다 → 나머지
+      // A WH-question's question-word piece may not sit behind 한다/누가.
       var isQuestion = index === 2 && (/[?？]\s*$/.test(ko) || /\?\s*$/.test(en));
       if (who !== -1 && does !== -1) {
         if (isQuestion) {
-          var wh = /^\s*(what|where|when|why|who|whom|whose|which|how)\b/i.exec(en);
-          if (wh) {
+          var shape = dailyTalkQuestionShape_(en);
+          if (shape.wh) {
             var whAt = -1;
             for (var w = 0; w < pieces.length; w += 1) {
               var wtext = String((pieces[w] && pieces[w].text) || '');
               if (/(뭐|무엇|무슨|어떻게|어디|언제|왜|누구|누가|얼마나|몇|어느|얼마)/.test(wtext)) { whAt = w; break; }
             }
             if (whAt > 0) {
-              fail(prefix + '.order', '③번 의문문(' + wh[1].toLowerCase() + ')은 의문사가 들어간 조각이 맨 앞에 와야 합니다: ' + pieces[whAt].text);
+              fail(prefix + '.order', '③번 의문문(' + shape.wh + ')은 의문사가 들어간 조각이 맨 앞에 와야 합니다: ' + pieces[whAt].text);
             }
           }
-          if (does > who) fail(prefix + '.order', '③번 의문문은 한다가 누가보다 먼저 와야 합니다(의문문 어순).');
+          if (shape.family === 'do') {
+            if (does < who) fail(prefix + '.order', '③번 일반동사 의문문(do/does/did)은 누가(주어)가 한다(본동사)보다 먼저 와야 합니다: 의문사 → 누가 → 한다 → 나머지.');
+          } else if (shape.family === 'verb') {
+            if (who < does) fail(prefix + '.order', '③번 be/조동사 의문문은 한다가 누가보다 먼저 와야 합니다: 의문사 → 한다 → 누가 → 나머지.');
+          } else if (shape.family === 'fused') {
+            if (who > does) fail(prefix + '.order', '③번 What\'s/Who\'s 의문문은 누가(의문사)가 한다보다 먼저 와야 합니다.');
+          } else if (shape.family !== 'subject') {
+            if (does > who) fail(prefix + '.order', '③번 의문문은 한다가 누가보다 먼저 와야 합니다(be/조동사 의문문 어순).');
+          }
         } else if (who > does) {
           fail(prefix + '.order', '누가가 한다보다 먼저 와야 합니다.');
         }

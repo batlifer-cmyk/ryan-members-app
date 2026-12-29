@@ -304,8 +304,8 @@ const QUESTION_BODY = {
     {
       ko: '당신도 이 근처에 사세요?',
       order: [
-        { role: '한다', text: '사세요' },
         { role: '누가', text: '당신도' },
+        { role: '한다', text: '사세요' },
         { role: '어디서', text: '이 근처에' }
       ],
       en: 'Do you live near here too?'
@@ -440,18 +440,28 @@ describe('buildContentPrompt', () => {
     assert.excludes(prompt.user, 'the meaning does not change, only the order');
   });
 
-  test('asks the ③ question in question order while ①② keep statement order', () => {
+  test('asks the ③ question in ENGLISH question order (do vs be/modal) while ①② keep statement order', () => {
     const prompt = buildContentPrompt('SMALL_TALK', {});
-    // 2026-12-30 05:05: a WH-question opens with the question word first.
-    assert.includes(prompt.user, 'A WH-question (What / Where / When / Why / Who / How / Which) ALWAYS opens with the piece that holds the question word');
-    assert.includes(prompt.user, '무엇을 · 어디서 · 언제 · 어떻게 (or the 누가 piece when it holds 누구/무엇) → 한다 → 누가 → 나머지.');
-    assert.includes(prompt.user, '"What do you usually do on a rainy day?" → 무엇을/무엇을, 한다/하나요, 누가/당신, 언제/보통 비 오는 날에.');
-    assert.includes(prompt.user, '"How do you usually ring in the new year?" → 어떻게/뭐 하면서, 한다/보내요, 누가/그쪽은, 무엇을/새해를.');
-    assert.includes(prompt.user, 'Never start a WH-question with 한다 or 누가, and never leave the question-word piece at the end.');
-    assert.includes(prompt.user, '한다 → 누가 → 무엇을 · 어디서 · 언제 · 어떻게.');
-    assert.includes(prompt.user, '"Do you enjoy winter?" → 한다/즐기나요, 누가/당신은, 무엇을/겨울을.');
+    // 2026-12-30 06:10 corrected: with do/does/did the main verb follows the subject.
+    assert.includes(prompt.user, '· WH + do/does/did (How do you…, What did your family…, Where do you…): 의문사 → 누가(주어) → 한다(본동사) → 나머지.');
+    assert.includes(prompt.user, '"How do you usually ring in the new year?" → 어떻게/뭐 하면서, 누가/그쪽은, 한다/보내요, 무엇을/새해를.');
+    assert.includes(prompt.user, '"What do you usually do on a rainy day?" → 무엇을/무엇을, 누가/당신, 한다/하나요, 언제/보통 비 오는 날에.');
+    assert.includes(prompt.user, '"Where do you keep ending up these days?" → 어디서/어디에, 누가/선생님은, 한다/자주 와져요, 언제/요즘은.');
+    assert.includes(prompt.user, 'NEVER put 한다 in front of 누가 for a do/does/did question');
+    assert.includes(prompt.user, '· WH + be / can / will / have (What are you…, Can you…): 의문사 → 한다(be/조동사) → 누가(주어) → 나머지.');
+    assert.includes(prompt.user, '"What are you looking for today?" → 무엇을/뭐, 한다/찾고 계세요, 언제/오늘.');
+    assert.includes(prompt.user, '· Yes/No + do/does/did (Do you…, Did your parents…, Does tipping…): 누가(주어) → 한다(본동사) → 나머지.');
+    assert.includes(prompt.user, '"Do you like cold weather?" → 누가/당신은, 한다/좋아하세요, 무엇을/추운 날씨를.');
+    assert.includes(prompt.user, '· Yes/No + be / can / will / have (Are you…, Can you…, Have you…): 한다(be/조동사) → 누가(주어) → 나머지.');
+    assert.includes(prompt.user, '· WH whose question word is the subject (What\'s one thing…, What gets your energy up…): 누가/의문사 → 한다 → 나머지.');
+    assert.includes(prompt.user, 'Do NOT write a 조동사 piece yourself');
     assert.includes(prompt.user, '① and ② are statements: 누가 → 한다 → 무엇을 → 어디서 → 언제 → 어떻게.');
-    assert.includes(prompt.system, 'a WH-question (What / Where / When / Why / Who / How / Which) always opens with the piece that carries its question word');
+    assert.includes(prompt.system, 'then do/does/did keeps the main verb AFTER the subject');
+    assert.includes(prompt.system, 'be / can / will / have puts the verb BEFORE the subject');
+    // The old v2.1 wording (한다 always before 누가) is gone.
+    assert.excludes(prompt.user, '→ 한다 → 누가 → 나머지.');
+    assert.excludes(prompt.user, 'A Yes/No question (Do you / Are you / Have you / Can you) starts with 한다');
+    assert.excludes(prompt.user, 'Avoid the order 한다 → 누가');
     // Keep chips short: no whole long clause packed into one chip.
     assert.includes(prompt.user, 'Keep every chip short enough to read in one glance');
     assert.includes(prompt.system, 'Keep each chip short enough to read in one glance');
@@ -1026,10 +1036,78 @@ describe('validateGeneratedContent', () => {
     assert.ok(validateGeneratedContent(swapped).errors.some((error) => error.field === 'sentences[0].order'));
   });
 
-  test('accepts the ③ question in question order (wh- and Yes/No)', () => {
-    // 2026-11-22 + 2026-12-30 05:05: a WH-question puts its question word first,
-    // then 한다 before 누가; a Yes/No question starts with 한다 before 누가.
-    const wh = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+  test('accepts the ③ question in ENGLISH question order (do: 누가→한다, be/modal: 한다→누가)', () => {
+    // 2026-12-30 06:10: do/does/did keeps the subject before the main verb;
+    // be / can / will / have puts the verb before the subject.
+    const whDo = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '그쪽은 새해를 뭐 하면서 보내요?',
+        order: [
+          { role: '어떻게', text: '뭐 하면서' },
+          { role: '누가', text: '그쪽은' },
+          { role: '한다', text: '보내요' },
+          { role: '무엇을', text: '새해를' }
+        ],
+        en: 'How do you usually ring in the new year?'
+      }]),
+      aaa: Object.assign({}, QUESTION_BODY.aaa, {
+        ask: { en: 'How do you usually ring in the new year?', ko: '그쪽은 새해를 뭐 하면서 보내요?' }
+      })
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.deepEqual(validateGeneratedContent(whDo).errors, []);
+
+    const whBe = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '오늘 뭐 찾고 계세요?',
+        order: [
+          { role: '무엇을', text: '뭐' },
+          { role: '한다', text: '찾고 계세요' },
+          { role: '누가', text: '당신' },
+          { role: '언제', text: '오늘' }
+        ],
+        en: 'What are you looking for today?'
+      }]),
+      aaa: Object.assign({}, QUESTION_BODY.aaa, {
+        ask: { en: 'What are you looking for today?', ko: '오늘 뭐 찾고 계세요?' }
+      })
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.deepEqual(validateGeneratedContent(whBe).errors, []);
+
+    const yesNoDo = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '당신은 겨울을 즐기세요?',
+        order: [
+          { role: '누가', text: '당신은' },
+          { role: '한다', text: '즐기세요' },
+          { role: '무엇을', text: '겨울을' }
+        ],
+        en: 'Do you enjoy winter?'
+      }]),
+      aaa: Object.assign({}, QUESTION_BODY.aaa, {
+        ask: { en: 'Do you enjoy winter?', ko: '당신은 겨울을 즐기세요?' }
+      })
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.deepEqual(validateGeneratedContent(yesNoDo).errors, []);
+
+    const yesNoBe = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '당신은 추운 날씨를 좋아하세요?',
+        order: [
+          { role: '한다', text: '좋아하세요' },
+          { role: '누가', text: '당신은' },
+          { role: '무엇을', text: '추운 날씨를' }
+        ],
+        en: 'Are you enjoying the cold weather?'
+      }]),
+      aaa: Object.assign({}, QUESTION_BODY.aaa, {
+        ask: { en: 'Are you enjoying the cold weather?', ko: '당신은 추운 날씨를 좋아하세요?' }
+      })
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.deepEqual(validateGeneratedContent(yesNoBe).errors, []);
+  });
+
+  test('rejects 한다 before 누가 in a do/does/did question (the v2.1 "How ring in you" bug)', () => {
+    const doBefore = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
       sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
         ko: '그쪽은 새해를 뭐 하면서 보내요?',
         order: [
@@ -1039,14 +1117,11 @@ describe('validateGeneratedContent', () => {
           { role: '무엇을', text: '새해를' }
         ],
         en: 'How do you usually ring in the new year?'
-      }]),
-      aaa: Object.assign({}, QUESTION_BODY.aaa, {
-        ask: { en: 'How do you usually ring in the new year?', ko: '그쪽은 새해를 뭐 하면서 보내요?' }
-      })
+      }])
     }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
-    assert.deepEqual(validateGeneratedContent(wh).errors, []);
+    assert.ok(validateGeneratedContent(doBefore).errors.some((error) => error.field === 'sentences[2].order' && /누가\(주어\)가 한다\(본동사\)보다 먼저/.test(error.message)));
 
-    const yesNo = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+    const yesNoDoBefore = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
       sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
         ko: '당신은 겨울을 즐기세요?',
         order: [
@@ -1055,12 +1130,22 @@ describe('validateGeneratedContent', () => {
           { role: '무엇을', text: '겨울을' }
         ],
         en: 'Do you enjoy winter?'
-      }]),
-      aaa: Object.assign({}, QUESTION_BODY.aaa, {
-        ask: { en: 'Do you enjoy winter?', ko: '당신은 겨울을 즐기세요?' }
-      })
+      }])
     }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
-    assert.deepEqual(validateGeneratedContent(yesNo).errors, []);
+    assert.ok(validateGeneratedContent(yesNoDoBefore).errors.some((error) => error.field === 'sentences[2].order'));
+
+    const beAfter = normalizeGeneratedContent(Object.assign({}, QUESTION_BODY, {
+      sentences: QUESTION_BODY.sentences.slice(0, 2).concat([{
+        ko: '당신은 추운 날씨를 좋아하세요?',
+        order: [
+          { role: '누가', text: '당신은' },
+          { role: '한다', text: '좋아하세요' },
+          { role: '무엇을', text: '추운 날씨를' }
+        ],
+        en: 'Are you enjoying the cold weather?'
+      }])
+    }), { track: 'SMALL_TALK', questionEn: LIVES_QUESTION });
+    assert.ok(validateGeneratedContent(beAfter).errors.some((error) => error.field === 'sentences[2].order' && /한다가 누가보다 먼저/.test(error.message)));
   });
 
   test('rejects a WH question whose question-word piece sits behind 한다 (the 12/29 ③ bug)', () => {

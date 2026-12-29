@@ -22,11 +22,13 @@ Wix CMS 컬렉션 `RyanDailyTalkContent`의 `contentRich`(리치 텍스트)를 �
    * 비즈니스 뉴스 카드 — ① `TODAY'S BUSINESS NEWS`(영어 헤드라인·한국어 요약 3~4줄·출처와 날짜)
      ② 카드 아래 `오늘의 키워드 5` 점프 칩 ③ `KEYWORD 1`~`KEYWORD 5` 카드(표현 → 한글 뜻 →
      `뉴스 속 쓰임` → `DRILL 1`·`DRILL 2`: 영어 문장 + 형광펜 패턴 + 한글 해석 + 패턴 칩)
-   * 스몰톡 3단계(2026-12-30 개편, 같은 날 05:05 수정) — ① `STEP 1 · KEY WORDS` 단어 3개 ② `STEP 2 · SENTENCE BUILDER`
+   * 스몰톡 3단계(2026-12-30 개편, 같은 날 05:05 수정, 06:10 의문문 어순 교정) — ① `STEP 1 · KEY WORDS` 단어 3개 ② `STEP 2 · SENTENCE BUILDER`
      문장별 블록(**자연스러운 한국어 문장은 작은 회색 캡션 → 영어 어순 칩을 항상 보이게 → 칩 바로 아래 그 문장의 영어 문장**,
-     ①→②→③ 반복. `어순 힌트 보기` 접힘은 없앰. ③ 의문문은 영어 어순대로 **의문사(어떻게·무엇을 등) 칩이 맨 앞**,
-     Yes/No 질문은 `한다`가 맨 앞으로 렌더러가 칩을 재정렬하고 ①·② 문장은 건드리지 않음. 긴 칩은 카드 안에서 줄바꿈) ③ `STEP 3 · AAA IN ACTION` Answer·Add·Ask. 원문의 옛
-     `STEP 2 KOREAN SENTENCES`·`STEP 3 ENGLISH WORD ORDER`·`STEP 4 ENGLISH SENTENCES` 제목은
+     ①→②→③ 반복. `어순 힌트 보기` 접힘은 없앰. ③ 의문문 칩은 **영어 의문문 구조 그대로** 렌더러가 재정렬하고 ①·② 문장은 건드리지 않음(긴 칩은 카드 안에서 줄바꿈):
+     · WH + do/does/did: 의문사 → **조동사(do/does/did) 칩** → 누가(주어) → 한다(본동사) → 나머지 — 12/29 ③ `어떻게(뭐 하면서) → 조동사(do) → 누가(그쪽은) → 한다(보내요) → 무엇을(새해를)`
+     · WH + be/조동사/have: 의문사 → 한다 → 누가 → 나머지 · Yes/No do: 조동사 → 누가 → 한다 → 나머지 · Yes/No be/조동사: 한다 → 누가 → 나머지
+     · What's/Who's와 주어 의문문(What gets…): 누가/의문사 → 한다 → 나머지. 한국어에 없는 do/does/did는 작은 `조동사` 칩으로 영어 자리에 표시합니다.
+     원문의 옛 `STEP 2 KOREAN SENTENCES`·`STEP 3 ENGLISH WORD ORDER`·`STEP 4 ENGLISH SENTENCES` 제목은
      그대로 읽어 새 카드로 다시 그립니다(원문·시트·Apps Script 변경 없음).
    * 비즈니스 Message House 5단계(2026-11-21 이전 비즈니스) — 단어 3개 / 한국어 문장 3개 /
      어순 칩 / 영어 문장 3개 / Conclusion·Reason·Detail·Suggestion (그대로 5단계)
@@ -109,29 +111,31 @@ Wix CMS 컬렉션 `RyanDailyTalkContent`의 `contentRich`(리치 텍스트)를 �
 `<COMMIT_SHA>`는 이 파일이 들어 있는 커밋입니다. 스타일을 고칠 때는 커밋을 올리고
 스니펫의 SHA만 바꿉니다(커밋 고정 URL이라 캐시가 안전합니다).
 
-현재 라이브(2026-12-30 05:30):
+현재 라이브(2026-12-30 06:10):
 
 | 파일 | 스니펫 | SHA |
 | --- | --- | --- |
-| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 스몰톡 3단계(SENTENCE BUILDER, 어순 칩 항상 보임·의문문 의문사 우선) + Message House 5단계 + LEVEL UP + 3줄 AAA·일러스트 + 먼저/다시 듣기 카드 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `0a2abc166e7d86e55c12ea0f4db9d3ebb4b016c7` |
-| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 먼저/다시 듣기 카드 + 문장 빌더·어순 칩 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `0a2abc166e7d86e55c12ea0f4db9d3ebb4b016c7` |
+| `rm-daily-talk.js` (비즈니스 뉴스 카드 + 스몰톡 3단계(SENTENCE BUILDER, 어순 칩 항상 보임·영어 의문문 어순) + Message House 5단계 + LEVEL UP + 3줄 AAA·일러스트 + 먼저/다시 듣기 카드 + 지난 글·수업 안내·심리형 진단기·CTA) | `RM Daily Talk · 기사 4단계 카드` | `d8e5b0c4082484ce381d66fbcfbc0604de27c1b1` |
+| `rm-daily-talk.css` (비즈니스 뉴스/키워드 카드 + LEVEL UP + 히어로 일러스트 + 먼저/다시 듣기 카드 + 문장 빌더·어순 칩 + 하단 지난글·수업·진단기 카드) | `RM Daily Talk · 기사 스타일` | `d8e5b0c4082484ce381d66fbcfbc0604de27c1b1` |
 
-직전 라이브 SHA(2026-12-30 04:30, 학습 동선 개편 v2)는 `6b634374982434fd3a7a7e182a5846d51d1913e1`, 그 전(2026-12-30 00:56, 대화 음성 카드)은 `3fa9b72affde6280ca581cae5867cd748d28180b`, 그 전(2026-12-13~12-29)은
+직전 라이브 SHA(2026-12-30 05:30, v2.1 의문사 우선)는 `0a2abc166e7d86e55c12ea0f4db9d3ebb4b016c7`, 그 전(2026-12-30 04:30, 학습 동선 개편 v2)은 `6b634374982434fd3a7a7e182a5846d51d1913e1`, 그 전(2026-12-30 00:56, 대화 음성 카드)은 `3fa9b72affde6280ca581cae5867cd748d28180b`, 그 전(2026-12-13~12-29)은
 `b6b93b8bdd5b27fb381dd7c99cd4156f027a422c`, 그 전(2026-12-06)은 `ad97de9504c2a9a6afa6d1e63d613c6d9a3a4715`이다.
 
 2026-12-30 학습 동선 개편이 들어간 커밋은 `6b634374982434fd3a7a7e182a5846d51d1913e1`(`claude/daily-talk-go-live`;
 그 직전 코드 커밋 `ca65a9e`는 어순 힌트 탭 영역만 넓힌 CSS 수정)이고, 같은 날 05:05 대표 피드백으로 v2.1
-커밋 `e86a3fe`·`0a2abc166e7d86e55c12ea0f4db9d3ebb4b016c7`(어순 칩 접힘 제거·항상 보임, 긴 칩 모바일 줄바꿈,
-③ 의문문 의문사 우선 재정렬)을 올려 두 스니펫 SHA를 최종 `0a2abc1…`으로 바꿨다. 라이브(12/29 스몰톡, iPhone UA
-390×844)에서 ① `LISTEN 1 · 먼저 들어보기` ② `STEP 1 → 2 SENTENCE BUILDER → 3 AAA IN ACTION`
-③ `LISTEN 2 · 다시 들어보기 (AAA)`, 어순 칩 항상 보임·영어 문장 바로 아래·390/320px 넘침 0,
-③ `어떻게(뭐 하면서) → 한다(보내요) → 누가(그쪽은) → 무엇을(새해를)` 재정렬을 확인했다(자세한 수치는
-`work/dailytalk-layout-v2/v2.1-mobile-check.md`). 음성 mp3는 스니펫 SHA가 아니라 브랜치를 읽으므로 새 날의
+커밋 `e86a3fe`·`0a2abc166e7d86e55c12ea0f4db9d3ebb4b016c7`을 올렸다가, 05:56 대표가 12/29 ③의
+`어떻게 → 한다(보내요) → 누가(그쪽은)`가 "How ring in you the new year" 같은 어순이라고 짚어 주어 **v2.2**
+커밋 `d8e5b0c4082484ce381d66fbcfbc0604de27c1b1`으로 ③ 의문문 칩 정렬을 영어 의문문 구조(do/does/did는
+누가 → 한다, be/조동사는 한다 → 누가, do/does/did는 작은 `조동사` 칩으로 표시)로 고쳐 두 스니펫 SHA를
+`d8e5b0c…`로 바꿨다. 라이브(12/29 스몰톡, iPhone UA 320 레이아웃)에서 ③ `어떻게(뭐 하면서) →
+조동사(do) → 누가(그쪽은) → 한다(보내요) → 무엇을(새해를)`·넘침 0을 확인했다(자세한 수치는
+`work/dailytalk-layout-v2/v2.2-mobile-check.md`). 음성 mp3는 스니펫 SHA가 아니라 브랜치를 읽으므로 새 날의
 음성을 올려도 스니펫을 다시 바꾸지 않는다.
 
-같은 날 Apps Script `DailyTalkContentGenerator`(v90)의 ③ 의문문 규칙도 고쳤다 — WH-question은 의문사가 든
-조각이 맨 앞(무엇을·어디서·언제·어떻게 → 한다 → 누가 → 나머지), Yes/No는 한다 → 누가, 칩은 짧게 —
-프롬프트와 검증기 모두 같은 규칙이다.
+같은 날 Apps Script `DailyTalkContentGenerator` v91(2026-12-30 06:08 KST)의 ③ 의문문 규칙도 영어 어순으로
+고쳤다 — WH+do/does/did는 의문사 → 누가 → 한다 → 나머지, WH+be/조동사는 의문사 → 한다 → 누가 → 나머지,
+Yes/No do 질문은 누가 → 한다, Yes/No be 질문은 한다 → 누가. 검증기도 do 질문에서 `한다`가 `누가` 앞에
+오면 거부(v2.1의 "모든 의문문은 한다가 먼저" 규칙 제거). 프롬프트와 검증기 모두 같은 규칙이다.
 
 스니펫 이름(`RM Daily Talk · 기사 4단계 카드`)은 2026-11-20 5단계 개편, 2026-11-21 비즈니스
 Message House 개편, 같은 날 비즈니스 뉴스 카드 개편 뒤에도 바꾸지 않고 SHA만 올렸습니다. 이 스니펫 하나가
